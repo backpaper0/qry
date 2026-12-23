@@ -1,0 +1,211 @@
+<!doctype html>
+<!--
+PROTOTYPE - 使い捨て。本番コードではない。
+問い: qry の質問票 UI は、どのような見た目と操作にするか (backpaper0/qry#4)
+案を ?variant=A|B|C|D で切り替える。?n=1 で質問 1 件の質問票になる。
+  A 縦一列: 全質問を 1 ページに並べる。推奨はバッジのみで未選択
+  B ステップ: 1 問ずつ進み、最後に確認画面。キーボード中心
+  C 推奨を承認: 推奨回答を最初から選択済みにし、違うところだけ直す
+  D 縦一列・改: A を選んだ後の改訂版。未回答があると送信できず、どの質問が未回答かを示す
+質問文は Markdown をレンダリングした後の HTML を直接書いている。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE - qry 質問票 UI</title>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fafaf8,#17181a);--card:light-dark(#fff,#1f2124);--fg:light-dark(#1d1f22,#e6e6e3);
+ --mut:light-dark(#63676e,#9ca1a9);--line:light-dark(#dddcd6,#373a3f);--acc:light-dark(#1f5fbf,#7fb0f5);
+ --accbg:light-dark(#eaf1fc,#22314a);--onacc:light-dark(#fff,#10182a);--code:light-dark(#f1f0ec,#121315);
+ --warn:light-dark(#9a5300,#f0b060);--warnbg:light-dark(#fdf2e2,#3a2c18)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;padding-bottom:150px}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 16px}
+button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:600}
+button.link{border:0;background:none;color:var(--mut);padding:8px;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 12px}
+textarea{min-height:96px;resize:vertical;display:block}
+.mut{color:var(--mut)} .sm{font-size:14px}
+.badge{display:inline-block;font-size:12px;line-height:1;padding:4px 7px;border-radius:5px;background:var(--accbg);color:var(--acc);font-weight:600;white-space:nowrap}
+.badge.w{background:var(--warnbg);color:var(--warn)}
+.md p{margin:0 0 10px}.md h2{font-size:19px;line-height:1.45;margin:0 0 8px}
+.md pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:14px;line-height:1.55;margin:0 0 12px}
+.md code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}.md :not(pre)>code{background:var(--code);padding:2px 5px;border-radius:4px}
+.md table{border-collapse:collapse;font-size:14px;margin:0 0 12px}.md td,.md th{border:1px solid var(--line);padding:5px 10px;text-align:left}
+.opt{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;cursor:pointer}
+.opt input{margin:6px 0 0;width:17px;height:17px;flex:none;accent-color:var(--acc)}
+.opt .d{display:block;color:var(--mut);font-size:14px;line-height:1.55}
+.opt .t{flex:1;min-width:0}
+
+/* A */
+.A{max-width:720px;margin:0 auto;padding:36px 20px}
+.A section{padding:26px 0;border-top:1px solid var(--line)}
+.A .opts{border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
+.A .opts .opt+.opt{border-top:1px solid var(--line)}
+.A .opt.on{background:var(--accbg)}
+.A .foot{position:sticky;bottom:64px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.A .foot>:first-child{flex:1}
+
+/* D */
+.D .miss{display:none;color:var(--warn);font-weight:600;font-size:14px;margin:0 0 8px}
+.D section{scroll-margin-top:12px}
+.D.tried section.gap{border:2px solid var(--warn);border-radius:12px;padding:20px 18px;margin:0 -20px 18px;background:var(--warnbg)}
+.D.tried section.gap .miss{display:block}
+.D .jump{padding:3px 11px;margin-left:5px;font-size:14px}
+.D.tried .jump{border-color:var(--warn);color:var(--warn);font-weight:600}
+
+/* B */
+.B{min-height:calc(100vh - 150px);max-width:660px;margin:0 auto;padding:28px 20px;display:flex;flex-direction:column}
+.B .bar{display:flex;gap:5px;margin-bottom:9vh}.B .bar button{flex:1;height:14px;padding:4px 0;border:0;background:none}
+.B .bar i{display:block;height:5px;border-radius:3px;background:var(--line)}.B .bar .done i{background:var(--mut)}.B .bar .cur i{background:var(--acc)}
+.B .md h2{font-size:25px}
+.B .opt{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:9px;padding:12px 14px}
+.B .opt.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.B kbd,.hint kbd{font:13px/1 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:5px;padding:5px 7px;color:var(--mut);background:var(--bg)}
+.B .on kbd{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.B .nav{display:flex;gap:10px;margin-top:26px;align-items:center;flex-wrap:wrap}
+.B dl{margin:0}.B dt{font-weight:600;margin-top:16px}.B dd{margin:2px 0 0;display:flex;gap:10px;justify-content:space-between}
+
+/* C */
+.C{max-width:900px;margin:0 auto;padding:30px 20px}
+.C .head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:18px}.C .head>:first-child{flex:1;min-width:240px}
+.C h1{font-size:21px;line-height:1.4;margin:0}
+.C .row{background:var(--card);border:1px solid var(--line);border-top-width:0}
+.C .row:first-of-type{border-top-width:1px;border-radius:10px 10px 0 0}.C .row:last-of-type{border-radius:0 0 10px 10px}
+.C .row:only-of-type{border-radius:10px}
+.C .sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:13px 16px}
+.C .sum b{font-weight:600}.C .body{padding:6px 16px 18px;border-top:1px dashed var(--line)}
+.C .body .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding-top:12px}
+.C .opt{padding:7px 0}
+.C .lock{background:var(--accbg);color:var(--acc);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-weight:600}
+@media(max-width:640px){.C .sum,.C .body .split{grid-template-columns:minmax(0,1fr);gap:6px}}
+
+.end{max-width:560px;margin:18vh auto 0;padding:0 20px;text-align:center}.end h1{font-size:26px;margin:0 0 6px}
+
+/* プロトタイプ用バー */
+#sw{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9;background:#111;color:#fff;border-radius:99px;padding:5px 8px;display:flex;gap:4px;align-items:center;box-shadow:0 4px 18px #0006;font-size:14px;white-space:nowrap;max-width:98vw}
+#sw button{background:none;border:0;color:#fff;padding:5px 10px;border-radius:99px}#sw button:hover{background:#333}#sw b{padding:0 6px}
+#st{position:fixed;right:12px;bottom:62px;z-index:8;background:#111;color:#cfe;font:12px/1.5 ui-monospace,monospace;padding:12px;border-radius:8px;max-height:55vh;max-width:min(440px,94vw);overflow:auto;margin:0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<pre id="st" hidden></pre>
+<div id="sw"></div>
+<script>
+const ALL=[
+ {id:'q1',type:'single',title:'セッションの保存先はどこにしますか？',other:true,
+  body:`<p>現在の <code>SessionStore</code> はメモリ上にだけ保存しているため、再起動すると全員がログアウトします。</p><pre><code>type SessionStore interface {
+    Get(ctx context.Context, id string) (*Session, error)
+    Put(ctx context.Context, s *Session) error
+}</code></pre>`,
+  options:[{l:'Redis',d:'TTL を任せられる。運用するものが 1 つ増える。',r:1},{l:'PostgreSQL',d:'既存の DB に相乗りする。期限切れの掃除が必要。'},{l:'署名付き Cookie',d:'サーバー側に状態を持たない。強制ログアウトができない。'}]},
+ {id:'q2',type:'multi',title:'今回の変更に含めるものを選んでください',other:true,body:`<p>含めなかったものは、別の issue に切り出します。</p>`,
+  options:[{l:'単体テスト',r:1},{l:'移行スクリプト',d:'既存のセッションを新しい保存先へ移す。',r:1},{l:'メトリクスの追加'},{l:'管理画面からの強制ログアウト'}]},
+ {id:'q3',type:'text',title:'セッションの有効期限について、決まっている要件はありますか？',body:`<p>社内規程や顧客との取り決めがあれば教えてください。なければ空欄で構いません。</p>`},
+ {id:'q4',type:'single',title:'エラー時の挙動はどちらにしますか？',body:`<p>保存先に接続できないときの挙動です。</p><table><tr><th></th><th>可用性</th><th>安全性</th></tr><tr><td>fail-open</td><td>高い</td><td>低い</td></tr><tr><td>fail-closed</td><td>低い</td><td>高い</td></tr></table>`,
+  options:[{l:'fail-closed',d:'503 を返す。',r:1},{l:'fail-open',d:'未ログインとして続行する。'}]},
+ {id:'q5',type:'single',title:'リリースはいつにしますか？',body:'',options:[{l:'今週中'},{l:'来週'},{l:'時期は未定'}]}
+];
+const NAMES={A:'縦一列',B:'ステップ',C:'推奨を承認',D:'縦一列・改'};
+const P=new URLSearchParams(location.search);
+let v=NAMES[P.get('variant')]?P.get('variant'):'A', n=P.get('n')==='1'?1:5;
+let Q,S,step,open,phase,confirmGap,showState=false;
+const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function reset(){Q=ALL.slice(0,n);S={};step=0;phase='edit';confirmGap=false;
+ for(const q of Q)S[q.id]={sel:v==='C'?(q.options||[]).flatMap((o,i)=>o.r?[i]:[]):[],otherOn:false,other:'',text:''};
+ open=v==='C'?(Q.find(q=>q.type!=='text'&&!S[q.id].sel.length)||{}).id:null}
+const answered=q=>{const s=S[q.id];return q.type==='text'?!!s.text.trim():s.sel.length>0||(s.otherOn&&!!s.other.trim())};
+const show=q=>{const s=S[q.id];return q.type==='text'?s.text.trim():[...s.sel.map(i=>q.options[i].l),...(s.otherOn?['その他: '+(s.other.trim()||'（未入力）')]:[])].join('、')};
+const gaps=()=>Q.filter(q=>!answered(q)).length;
+const isRec=q=>q.options&&!S[q.id].otherOn&&q.options.some(o=>o.r)&&q.options.every((o,i)=>!!o.r===S[q.id].sel.includes(i));
+const rec=`<span class="badge">推奨</span>`;
+const md=q=>`<div class="md"><h2>${q.title}</h2>${q.body}</div>`;
+const ta=q=>`<textarea id="t-${q.id}" data-text="${q.id}" aria-label="${q.title}" placeholder="回答を入力">${esc(S[q.id].text)}</textarea>`;
+function opts(q,keys){const s=S[q.id],ty=q.type==='multi'?'checkbox':'radio';
+ const mark=(i,on)=>keys?`<kbd>${i+1}</kbd><input style="position:absolute;opacity:0;pointer-events:none" `:`<input `;
+ return `<div class="opts" role="group" aria-label="${q.title}">`+q.options.map((o,i)=>{const on=s.sel.includes(i);
+  return `<label class="opt ${on?'on':''}">${mark(i)}type="${ty}" name="${q.id}" id="o-${q.id}-${i}" data-q="${q.id}" data-i="${i}" ${on?'checked':''}><span class="t">${o.l} ${o.r?rec:''}${o.d?`<span class="d">${o.d}</span>`:''}</span></label>`}).join('')
+ +(q.other?`<div class="opt ${s.otherOn?'on':''}"><label style="display:contents">${mark(q.options.length)}type="${ty}" name="${q.id}" id="o-${q.id}-x" data-q="${q.id}" data-i="x" ${s.otherOn?'checked':''}><span>その他</span></label><span class="t">${keys&&!s.otherOn?'':`<input type="text" id="x-${q.id}" data-other="${q.id}" aria-label="その他の内容" placeholder="自由に入力" value="${esc(s.other)}">`}</span></div>`:'')+`</div>`}
+const field=(q,k)=>q.type==='text'?ta(q):opts(q,k);
+const cancel=`<button class="link" data-a="cancel">キャンセル</button>`;
+
+function VariantA(){
+ if(phase==='sent')return end('送信しました','このタブを閉じて、ターミナルに戻ってください。');
+ return `<div class="A">${Q.map((q,i)=>`<section>${Q.length>1?`<div class="mut sm">質問 ${i+1} / ${Q.length}${q.type==='multi'?'・複数選択可':''}</div>`:''}${md(q)}${field(q)}</section>`).join('')}
+ <div class="foot"><span id="prog"></span>${cancel}<button class="pri" data-a="${confirmGap?'send':'try'}">${confirmGap?'未回答のまま送信':'送信'}</button></div></div>`}
+
+function VariantD(){
+ if(phase==='sent')return end('送信しました','このタブを閉じて、ターミナルに戻ってください。');
+ return `<div class="A D ${confirmGap?'tried':''}">${Q.map((q,i)=>`<section id="sec-${q.id}">${Q.length>1?`<div class="mut sm">質問 ${i+1} / ${Q.length}${q.type==='multi'?'・複数選択可':''}</div>`:''}${md(q).replace('なければ空欄で構いません。','なければ「なし」と書いてください。')}<p class="miss" id="m-${q.id}"></p>${field(q)}</section>`).join('')}
+ <div class="foot"><span id="gapnav" role="status"></span>${cancel}<button class="pri" data-a="check">送信</button></div></div>`}
+function jump(id){const q=Q.find(q=>q.id===id),s=S[id];$('#sec-'+id).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+ document.getElementById(q.type==='text'?'t-'+id:s.otherOn?'x-'+id:`o-${id}-0`).focus({preventScroll:true})}
+function softD(){const g=Q.filter(q=>!answered(q));
+ for(const q of Q){$('#sec-'+q.id).classList.toggle('gap',!answered(q));$('#m-'+q.id).textContent=S[q.id].otherOn?'「その他」の内容を入力してください':q.type==='text'?'回答を入力してください':'選択してください'}
+ $('#gapnav').innerHTML=!g.length?'<span class="mut sm">すべて回答しました</span>':Q.length===1?'<span class="mut sm">未回答</span>':`<span class="mut sm">未回答</span>${g.map(q=>`<button class="jump" data-jump="${q.id}" aria-label="未回答の質問 ${Q.indexOf(q)+1} へ移動">${Q.indexOf(q)+1}</button>`).join('')}`}
+
+function VariantB(){
+ if(phase==='sent')return end('送信しました','このタブを閉じて、ターミナルに戻ってください。')+`<div class="B" style="min-height:0">${summary(false)}</div>`;
+ const bar=Q.length>1?`<div class="bar">${[...Q,0].map((q,i)=>`<button data-step="${i}" aria-label="${q?'質問 '+(i+1):'確認'}" class="${i===step?'cur':q&&answered(q)?'done':''}"><i></i></button>`).join('')}</div>`:'';
+ if(step>=Q.length)return `<div class="B">${bar}<div class="md"><h2>この内容で送信しますか？</h2></div>${summary(true)}<div class="nav"><button class="pri" data-a="send">送信</button><span class="hint"><kbd>Enter</kbd></span><button data-a="back">戻る</button>${cancel}</div></div>`;
+ const q=Q[step],last=Q.length===1;
+ return `<div class="B">${bar}${md(q)}${q.type==='multi'?'<div class="mut sm">複数選択できます</div>':''}${field(q,true)}
+ <div class="nav"><button class="pri" data-a="${last?'send':'next'}"><span id="nx"></span></button><span class="hint"><kbd>${q.type==='text'?'Ctrl/⌘ + Enter':'Enter'}</kbd></span>${step?'<button data-a="back">戻る</button>':''}${cancel}</div></div>`}
+const summary=e=>`<dl>${Q.map((q,i)=>`<dt>${q.title}</dt><dd><span class="${answered(q)?'':'mut'}">${esc(show(q))||'未回答'}</span>${e?`<button class="link sm" data-step="${i}">直す</button>`:''}</dd>`).join('')}</dl>`;
+
+function VariantC(){
+ const sent=phase==='sent',must=Q.filter(q=>q.options&&!answered(q)).length;
+ return `<div class="C">${sent?'<div class="lock" role="status">送信しました。このタブを閉じて、ターミナルに戻ってください。</div>':`<div class="head"><div><h1>${must?`${must} 件だけ選んでください`:'この内容でよければ送信してください'}</h1><span class="mut sm">推奨回答を選択済みです。変えたい行を開いて直せます。</span></div>${cancel}<button class="pri" data-a="send" ${must?'disabled style="opacity:.45;cursor:not-allowed"':''}>送信</button></div>`}
+ ${Q.map(q=>{const o=!sent&&open===q.id;return `<div class="row"><button class="sum" ${sent?'disabled':''} id="r-${q.id}" data-open="${q.id}" aria-expanded="${o}"><b>${q.title}</b><span id="s-${q.id}" class="${answered(q)?'':'mut'}">${esc(show(q))||(q.type==='text'?'任意・未入力':'未選択')}</span><span>${isRec(q)?rec:q.options&&!answered(q)?'<span class="badge w">要回答</span>':answered(q)?'<span class="mut sm">入力済み</span>':''}</span></button>
+ ${o?`<div class="body"><div class="split"><div class="md">${q.body||'<p class="mut">補足はありません。</p>'}</div><div>${field(q)}</div></div></div>`:''}</div>`}).join('')}</div>`}
+const end=(t,s)=>`<div class="end" role="status"><h1>${t}</h1><p class="mut">${s}</p></div>`;
+
+function soft(){const g=gaps();
+ if($('#prog'))$('#prog').innerHTML=confirmGap&&g?`<span class="badge w">${g} 件が未回答です</span>`:g?`<span class="mut sm">${Q.length-g} / ${Q.length} 件に回答</span>`:'<span class="mut sm">すべて回答しました</span>';
+ if($('#nx'))$('#nx').textContent=Q.length===1?'送信':answered(Q[step])?'次へ':'スキップ';
+ if(v==='C')for(const q of Q){const e=$('#s-'+q.id);if(e)e.textContent=show(q)||(q.type==='text'?'任意・未入力':'未選択')}
+ if($('#gapnav'))softD();
+ $('#st').hidden=!showState;$('#st').textContent='// 確認用。回答 JSON の形式は別チケットで決める\n'+JSON.stringify({variant:v,phase,answers:Object.fromEntries(Q.map(q=>[q.title,show(q)||null]))},null,1)}
+function render(focus){const a=document.activeElement?.id;
+ $('#app').innerHTML=phase==='cancel'?end('キャンセルしました','このタブを閉じて、ターミナルに戻ってください。'):{A:VariantA,B:VariantB,C:VariantC,D:VariantD}[v]();
+ $('#sw').innerHTML=`<button data-v="-1" aria-label="前の案">←</button><b>${v}（${NAMES[v]}）</b><button data-v="1" aria-label="次の案">→</button><button data-a="n">質問 ${n} 件</button><button data-a="state">状態</button><button data-a="reset">最初から</button>`;
+ soft();const f=focus||a;if(f)document.getElementById(f)?.focus()}
+function url(){try{history.replaceState(null,'',`?variant=${v}&n=${n}`)}catch{}}
+function cyc(d){const k=Object.keys(NAMES);v=k[(k.indexOf(v)+d+k.length)%k.length];reset();url();render();scrollTo(0,0)}
+function pick(q,i){const s=S[q.id];
+ if(q.type==='multi'){if(i==='x')s.otherOn=!s.otherOn;else s.sel=s.sel.includes(i)?s.sel.filter(x=>x!==i):[...s.sel,i].sort()}
+ else{s.otherOn=i==='x';s.sel=i==='x'?[]:[i]}
+ if(v!=='D')confirmGap=false;render(i==='x'&&s.otherOn?'x-'+q.id:null)}
+function go(d){step=Math.max(0,Math.min(Q.length,step+d));document.activeElement?.blur();render(Q[step]?.type==='text'?'t-'+Q[step].id:null);scrollTo(0,0)}
+function act(a){
+ if(a==='send'){phase='sent';render();scrollTo(0,0)}
+ else if(a==='try'){if(gaps()){confirmGap=true;render()}else act('send')}
+ else if(a==='check'){const g=Q.find(q=>!answered(q));if(g){confirmGap=true;render();jump(g.id)}else act('send')}
+ else if(a==='cancel'){phase='cancel';render()}
+ else if(a==='next')go(1);else if(a==='back')go(-1);
+ else if(a==='n'){n=n===1?5:1;reset();url();render()}
+ else if(a==='state'){showState=!showState;soft()}
+ else if(a==='reset'){reset();render()}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.v)cyc(+d.v);else if(d.jump)jump(d.jump);else if(d.a)act(d.a);else if(d.step){step=+d.step;render()}else if(d.open){open=open===d.open?null:d.open;render()}});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.q)pick(Q.find(q=>q.id===d.q),d.i==='x'?'x':+d.i)});
+document.addEventListener('input',e=>{const d=e.target.dataset;
+ if(d.text){S[d.text].text=e.target.value;soft()}
+ if(d.other){const s=S[d.other],q=Q.find(q=>q.id===d.other);s.other=e.target.value;
+  if(!s.otherOn&&s.other){s.otherOn=true;if(q.type==='single')s.sel=[];if(!e.isComposing)render();else $('#o-'+q.id+'-x').checked=true}soft()}});
+document.addEventListener('keydown',e=>{if(e.isComposing)return;const t=e.target,typing=t.matches('textarea,input[type=text]');
+ if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!t.matches('input,textarea')){cyc(e.key==='ArrowLeft'?-1:1);return}
+ if(phase!=='edit')return;
+ if(v==='B'){const q=Q[step];
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey||(!t.matches('textarea')&&!t.closest('button')))){e.preventDefault();act(step>=Q.length||Q.length===1?'send':'next')}
+  else if(!typing&&q?.options&&/^[1-9]$/.test(e.key)){const i=+e.key-1;if(i<q.options.length)pick(q,i);else if(i===q.options.length&&q.other){e.preventDefault();pick(q,'x')}}
+ }else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();const b=$('button.pri');if(b&&!b.disabled)b.click()}});
+reset();render();
+</script>
+</body>
+</html>
