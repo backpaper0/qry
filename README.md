@@ -1,10 +1,6 @@
 # qry
 
-Pronounced "cry".
-
-**Questions in, answers out.**
-
-A lightweight, browser-based question interface for coding agents.
+**質問を渡すと、回答が返る。** 読みは「クライ」（cry と同じ発音）です。
 
 qry は、コーディングエージェントの質問をブラウザに表示し、回答をエージェントに返す CLI です。質問や選択肢が多いとき、表やコードを見ながら判断したいとき、まとまった文章で答えたいときに、ターミナルの会話より落ち着いて答えられます。
 
