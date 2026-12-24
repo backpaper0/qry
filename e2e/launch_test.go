@@ -31,21 +31,19 @@ func TestListensOnlyOn127001(t *testing.T) {
 
 func TestUsageErrors(t *testing.T) {
 	t.Parallel()
-	for name, args := range map[string][]string{
-		"引数なし":     nil,
-		"未知のオプション": {"--unknown", "名前は？"},
+	for name, tt := range map[string]struct {
+		args []string
+		want string
+	}{
+		"引数なし":       {nil, "質問がありません"},
+		"未知のオプション":   {[]string{"--unknown", "名前は？"}, "--unknown というオプションはありません"},
+		"オプションの値の誤り": {[]string{"--no-open=x", "名前は？"}, "--no-open の値は true か false にしてください: \"x\""},
+		"名前のないオプション": {[]string{"--=x", "名前は？"}, "--=x はオプションとして解釈できません"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got := run(t, command{Args: args})
-			if got.ExitCode != 2 {
-				t.Errorf("終了コード = %d, want 2", got.ExitCode)
-			}
-			if got.Stdout != "" {
-				t.Errorf("stdout = %q, want 空", got.Stdout)
-			}
-			if !strings.Contains(got.Stderr, "qry --help") {
-				t.Errorf("stderr で qry --help を案内していない: %q", got.Stderr)
+			if got := assertInputError(t, command{Args: tt.args}); !strings.Contains(got.Stderr, tt.want) {
+				t.Errorf("stderr に %q がない: %q", tt.want, got.Stderr)
 			}
 		})
 	}

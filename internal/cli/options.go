@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/spf13/pflag"
@@ -49,6 +51,9 @@ func parseOptions(args []string) (options, error) {
 	opts := options{noOpen: *noOpen, structured: flags.Changed("file"), file: *file, texts: flags.Args()}
 	if opts.structured && len(opts.texts) > 0 {
 		return options{}, errors.New("質問を並べる形式と -f は併用できません。どちらか一方にしてください")
+	}
+	if opts.structured && opts.file == "" {
+		return options{}, errors.New("-f にファイルのパスを指定してください")
 	}
 	if !opts.structured && len(opts.texts) == 0 {
 		return options{}, errors.New("質問がありません")
@@ -107,9 +112,22 @@ func readQuestionnaire(path string, stdin io.Reader) (questionnaire.Questionnair
 		data, err = os.ReadFile(path)
 	}
 	if err != nil {
-		return questionnaire.Questionnaire{}, fmt.Errorf("質問票を読めません: %w", err)
+		return questionnaire.Questionnaire{}, fmt.Errorf("質問票を読めません: %w", describeReadError(path, err))
 	}
 	return questionnaire.Parse(data)
+}
+
+// describeReadError は、ファイルを読めないよくある原因を日本語にする。
+func describeReadError(path string, err error) error {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("%s がありません", path)
+	case errors.Is(err, fs.ErrPermission):
+		return fmt.Errorf("%s を読む権限がありません", path)
+	case errors.Is(err, syscall.EISDIR):
+		return fmt.Errorf("%s はディレクトリです", path)
+	}
+	return err
 }
 
 // describeFlagError は、pflag の英語のエラーを日本語にする。--help はそのまま返す。
@@ -129,6 +147,15 @@ func describeFlagError(err error) error {
 			name = "-" + noValue.GetSpecifiedName()
 		}
 		return fmt.Errorf("%s に値を指定してください", name)
+	}
+	var invalidValue *pflag.InvalidValueError
+	if errors.As(err, &invalidValue) {
+		// 値を pflag が解釈するのは、真偽値のオプションだけ。
+		return fmt.Errorf("--%s の値は true か false にしてください: %q", invalidValue.GetFlag().Name, invalidValue.GetValue())
+	}
+	var invalidSyntax *pflag.InvalidSyntaxError
+	if errors.As(err, &invalidSyntax) {
+		return fmt.Errorf("%s はオプションとして解釈できません", invalidSyntax.GetSpecifiedFlag())
 	}
 	if errors.Is(err, pflag.ErrHelp) {
 		return err

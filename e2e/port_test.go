@@ -53,13 +53,7 @@ func TestInvalidPortIsUsageError(t *testing.T) {
 		} {
 			t.Run(source+"="+value, func(t *testing.T) {
 				t.Parallel()
-				got := run(t, c)
-				if got.ExitCode != 2 {
-					t.Errorf("終了コード = %d, want 2", got.ExitCode)
-				}
-				if got.Stdout != "" {
-					t.Errorf("stdout = %q, want 空", got.Stdout)
-				}
+				got := assertInputError(t, c)
 				if !strings.Contains(got.Stderr, source) || !strings.Contains(got.Stderr, value) {
 					t.Errorf("stderr に誤りの場所と値がない: %q", got.Stderr)
 				}
@@ -79,10 +73,7 @@ func TestPortWithoutValueIsUsageError(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got := run(t, command{Args: c.args})
-			if got.ExitCode != 2 {
-				t.Errorf("終了コード = %d, want 2", got.ExitCode)
-			}
+			got := assertInputError(t, command{Args: c.args})
 			if !strings.Contains(got.Stderr, c.want) {
 				t.Errorf("stderr に %q がない: %q", c.want, got.Stderr)
 			}

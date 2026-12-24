@@ -127,17 +127,28 @@ func TestBlankQuestionsInSimpleForm(t *testing.T) {
 
 func TestUnreadableQuestionnaire(t *testing.T) {
 	t.Parallel()
-	missing := filepath.Join(t.TempDir(), "missing.json")
+	missing, dir := filepath.Join(t.TempDir(), "missing.json"), t.TempDir()
+	stdin := func(s string) command { return command{Args: []string{"-f", "-"}, Stdin: s} }
+	const invalid = "質問票を JSON として解釈できません"
 	for name, tt := range map[string]struct {
 		command command
 		want    string
 	}{
-		"ファイルがない":       {command{Args: []string{"-f", missing}}, missing},
-		"入力が空":          {command{Args: []string{"-f", "-"}}, "JSON として解釈できません"},
-		"JSON の途中で終わる":  {command{Args: []string{"-f", "-"}, Stdin: `{"questions": [`}, "JSON として解釈できません"},
-		"JSON の文法の誤り":   {command{Args: []string{"-f", "-"}, Stdin: "{\n  \"title\": \"あ\" x\n}"}, "2 行目"},
-		"JSON の後に余分がある": {command{Args: []string{"-f", "-"}, Stdin: `{"questions": []} x`}, "JSON として解釈できません"},
-		"オブジェクトでない":     {command{Args: []string{"-f", "-"}, Stdin: `["名前は？"]`}, "オブジェクト"},
+		"ファイルがない":       {command{Args: []string{"-f", missing}}, "質問票を読めません: " + missing + " がありません"},
+		"ディレクトリ":        {command{Args: []string{"-f", dir}}, "質問票を読めません: " + dir + " はディレクトリです"},
+		"パスが空":          {command{Args: []string{"-f", ""}}, "-f にファイルのパスを指定してください"},
+		"入力が空":          {stdin(" \n"), invalid + ": 内容が空です"},
+		"途中で終わる":        {stdin("{\n\"questions\": ["), invalid + "（2 行目）: 途中で終わっています"},
+		"区切りがない":        {stdin("{\n  \"title\": \"あ\" x\n}"), invalid + "（2 行目）: 「x」の前に「,」か閉じるかっこが必要です"},
+		"コロンがない":        {stdin(`{"title" "あ"}`), invalid + "（1 行目）: フィールド名の後の「\"」の前に「:」が必要です"},
+		"フィールド名に引用符がない": {stdin(`{title: "あ"}`), invalid + "（1 行目）: フィールド名を「\"」で始める位置に「t」があります"},
+		"余分なカンマ":        {stdin("{\"questions\": [\n1,\n]}"), invalid + "（3 行目）: 値を書く位置に「]」があります"},
+		"全角の引用符":        {stdin(`{"title": “あ”}`), invalid + "（1 行目）: 値を書く位置に「“」があります"},
+		"文字列の中の改行":      {stdin("{\"title\": \"あ\nい\"}"), invalid + "（1 行目）: 文字列の中に改行をそのまま書けません。\\n と書いてください"},
+		"先頭の BOM":       {stdin("\ufeff{}"), invalid + "（1 行目）: 値を書く位置に「U+FEFF」があります"},
+		"誤ったエスケープ":      {stdin(`{"title": "\d"}`), invalid + "（1 行目）: 文字列の中の「\\」の使い方が誤っています。「\\」そのものは \\\\ と書いてください"},
+		"後に余分がある":       {stdin(`{"questions": []} x`), invalid + "（1 行目）: 質問票の後に余分な「x」があります"},
+		"オブジェクトでない":     {stdin(`["名前は？"]`), "オブジェクト"},
 		"位置引数と -f の併用":  {command{Args: []string{"-f", "-", "名前は？"}, Stdin: `{"questions": [{"type": "text", "question": "名前は？"}]}`}, "-f"},
 	} {
 		t.Run(name, func(t *testing.T) {

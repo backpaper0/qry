@@ -1,7 +1,6 @@
 package questionnaire
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,18 +23,6 @@ func Parse(data []byte) (Questionnaire, error) {
 		return Questionnaire{}, err
 	}
 	return q, nil
-}
-
-// describeSyntaxError は、JSON の文法の誤りに行の番号を添える。
-func describeSyntaxError(data []byte, err error) error {
-	var syntax *json.SyntaxError
-	if !errors.As(err, &syntax) {
-		return fmt.Errorf("質問票を JSON として解釈できません: %w", err)
-	}
-	// Offset は、誤りのある文字までを読んだバイト数。
-	before := data[:min(max(syntax.Offset-1, 0), int64(len(data)))]
-	line := bytes.Count(before, []byte("\n")) + 1
-	return fmt.Errorf("質問票を JSON として解釈できません（%d 行目）: %w", line, err)
 }
 
 func parseQuestionnaire(o object) Questionnaire {
