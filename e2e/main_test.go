@@ -25,6 +25,8 @@ var (
 	qryBinary string
 	// recordingOpenerDir は、渡された URL を記録するだけの偽の起動コマンドを置いた PATH。
 	recordingOpenerDir string
+	// failingOpenerDir は、0 以外で終了する偽の起動コマンドを置いた PATH。
+	failingOpenerDir string
 	// browserContext は全テストで共有する Chrome。タブは openPage で作る。
 	browserContext context.Context
 )
@@ -51,6 +53,10 @@ func setUpAndRun(m *testing.M) (int, error) {
 	}
 	recordingOpenerDir = filepath.Join(dir, "recording-opener")
 	if err := writeOpener(recordingOpenerDir, `printf '%s\n' "$1" >> "$`+openedLogEnv+`"`); err != nil {
+		return 0, err
+	}
+	failingOpenerDir = filepath.Join(dir, "failing-opener")
+	if err := writeOpener(failingOpenerDir, "exit 3"); err != nil {
 		return 0, err
 	}
 
