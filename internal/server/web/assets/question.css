@@ -1,6 +1,7 @@
 /* 質問 1 件と入力欄。 */
 .question {
   padding: 26px 0;
+  scroll-margin-top: 12px;
 }
 .question + .question {
   border-top: 1px solid var(--line);
@@ -12,7 +13,6 @@
 }
 .question-text {
   margin: 0 0 12px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .field-text {

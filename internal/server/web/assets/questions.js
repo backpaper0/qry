@@ -23,6 +23,23 @@ export function unansweredSections(form) {
   return questionSections(form).filter((section) => !isAnswered(section));
 }
 
+/** 未回答の質問に、何をすればよいかを返す。 */
+export function unansweredReason(section) {
+  if (isText(section)) {
+    return "回答を入力してください";
+  }
+  return isOtherSelected(section) ? "「その他」の内容を入力してください" : "選択してください";
+}
+
+/** 答えの続きを入力する欄にフォーカスする。画面はスクロールしない。 */
+export function focusField(section) {
+  let field = section.querySelector("textarea, input");
+  if (isOtherSelected(section)) {
+    field = otherField(section);
+  }
+  field.focus({ preventScroll: true });
+}
+
 /** 送信 API に渡す形で、すべての質問の入力を返す。 */
 export function readInputs(form) {
   return questionSections(form).map((section) => {

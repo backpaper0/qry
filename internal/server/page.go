@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/backpaper0/qry/internal/markdown"
 	"github.com/backpaper0/qry/internal/questionnaire"
 )
 
@@ -16,7 +17,7 @@ var embedded embed.FS
 var (
 	web    = must(fs.Sub(embedded, "web"))
 	assets = http.FileServerFS(web)
-	pages  = template.Must(template.ParseFS(web, "*.html"))
+	pages  = template.Must(template.New("").Funcs(template.FuncMap{"markdown": markdown.ToHTML}).ParseFS(web, "*.html"))
 )
 
 // pageView は index.html に渡す値。

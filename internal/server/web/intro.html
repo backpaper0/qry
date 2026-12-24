@@ -1,3 +1,3 @@
 {{- /* 質問票の見出しと、質問全体に共通する説明。 */ -}}
 {{if .Title}}<h1 class="title">{{.Title}}</h1>{{end}}
-{{if .Description}}<div class="description">{{.Description}}</div>{{end}}
+{{if .Description}}<div class="description markdown">{{markdown .Description}}</div>{{end}}

@@ -7,8 +7,9 @@ import (
 
 // contentSecurityPolicy は、質問票に HTML が紛れ込んでもスクリプトを動かさないための備え。
 // 画面のファイルに書いたものだけを読み込み、インラインのスクリプトとスタイルは使えない。
+// 画像だけは、Markdown に書かれた外部のものを読み込む。
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
-	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	"img-src https: http:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 func withHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

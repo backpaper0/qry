@@ -1,0 +1,88 @@
+/* Markdown から作った質問文と説明の中身。 */
+.markdown {
+  --code: light-dark(#f1f0ec, #121315);
+}
+.markdown :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6, .table-scroll) {
+  margin: 0 0 12px;
+}
+.markdown > :last-child,
+.markdown :is(li, blockquote) > :last-child {
+  margin-bottom: 0;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.markdown h1 {
+  font-size: 20px;
+}
+.markdown h2 {
+  font-size: 18px;
+}
+.markdown :is(ul, ol) {
+  padding-left: 24px;
+}
+.markdown li > :is(ul, ol) {
+  margin-bottom: 0;
+}
+.markdown blockquote {
+  border-left: 3px solid var(--line);
+  padding-left: 14px;
+  color: var(--muted);
+}
+.markdown hr {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.markdown a {
+  color: var(--accent);
+}
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+.markdown code {
+  border-radius: 4px;
+  background: var(--code);
+  padding: 2px 5px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.markdown pre {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--code);
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.markdown pre code {
+  background: none;
+  padding: 0;
+  overflow-wrap: normal;
+}
+/* 生の HTML は、書かれたとおりの文字と改行で見せる。 */
+.markdown .raw-html {
+  white-space: pre-wrap;
+}
+.markdown .table-scroll {
+  overflow-x: auto;
+}
+.markdown table {
+  border-collapse: collapse;
+  font-size: 14px;
+  /* 列を 1 文字の幅まで縮めず、入りきらなければ横スクロールさせる。 */
+  overflow-wrap: normal;
+}
+.markdown :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 5px 10px;
+}
+.markdown :is(th, td):not([align]) {
+  text-align: left;
+}
+.markdown th {
+  white-space: nowrap;
+}
