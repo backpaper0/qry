@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          echo "$unformatted"
+          test -z "$unformatted"
+      - run: go vet ./...
+      - name: macOS 向けのビルド
+        run: GOOS=darwin go build -o /dev/null .
+      # Chrome はランナーに入っているものを使う。見つからなければテストは失敗する。
+      - run: go test ./...
+      # -race では qry 自身も -race でビルドされる。
+      - run: go test -race ./...

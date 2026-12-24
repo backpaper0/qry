@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/question.css">
+<link rel="stylesheet" href="/assets/bar.css">
+<link rel="stylesheet" href="/assets/completion.css">
+<script type="module" src="/assets/main.js"></script>
+</head>
+<body>
+<main>
+<form id="questionnaire" novalidate>
+{{range .Questions}}{{template "question.html" .}}{{end}}
+{{template "bar.html" .}}
+</form>
+</main>
+</body>
+</html>
