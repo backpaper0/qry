@@ -3,6 +3,7 @@ import { cancel, submit } from "./api.js";
 import { showCancelled, showSubmitted } from "./completion.js";
 import { showEnded } from "./ended.js";
 import { disconnectEvents } from "./events.js";
+import { stopProtectingInput } from "./protection.js";
 
 /**
  * このタブの状態。
@@ -52,6 +53,7 @@ async function end(request, showCompletion) {
     if (accepted) {
       state = "completed";
       disconnectEvents();
+      stopProtectingInput();
       showCompletion();
     } else {
       state = "answering";

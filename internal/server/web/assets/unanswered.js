@@ -29,7 +29,7 @@ export function trackUnanswered(form) {
   buttons.forEach((button, i) => {
     button.addEventListener("click", () => moveTo(questionSections(form)[i]));
   });
-  // ブラウザが再読み込みの前の入力を戻していることがある。
+  // 再読み込みの前の入力が戻っていることがある。
   update();
 
   return () => {
