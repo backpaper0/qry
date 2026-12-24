@@ -2,8 +2,10 @@
 package result
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
+	"strings"
 
 	"github.com/backpaper0/qry/internal/questionnaire"
 	"github.com/backpaper0/qry/internal/session"
@@ -36,11 +38,20 @@ func Write(w io.Writer, o session.Outcome) error {
 	for _, a := range o.Answers {
 		doc.Answers = append(doc.Answers, answerJSON(a))
 	}
-	enc := json.NewEncoder(w)
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	return enc.Encode(doc)
+	if err := enc.Encode(doc); err != nil {
+		return err
+	}
+	_, err := unescapeSeparators.WriteString(w, buf.String())
+	return err
 }
+
+// unescapeSeparators は、encoding/json が必ずエスケープする U+2028 と U+2029 を元の文字に戻す。
+// 先頭の組で「\\」を読み飛ばすので、ユーザーが「\u2028」と書いた文章（JSON では「\\u2028」）は変わらない。
+var unescapeSeparators = strings.NewReplacer(`\\`, `\\`, `\u2028`, "\u2028", `\u2029`, "\u2029")
 
 func answerJSON(a questionnaire.Answer) any {
 	q := a.Question

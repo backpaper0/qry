@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chromedp/chromedp/kb"
 )
 
 func TestSubmitReturnsAnswersAsJSON(t *testing.T) {
@@ -59,6 +61,28 @@ func TestAnswerTextIsReturnedAsWritten(t *testing.T) {
 	} {
 		if !strings.Contains(got.Stdout, want) {
 			t.Errorf("stdout に %s がない:\n%s", want, got.Stdout)
+		}
+	}
+}
+
+// U+2028 と U+2029 も、ほかの文字と同じようにそのまま返す。文中の「\u2028」という文字の並びは変えない。
+func TestLineSeparatorsAreReturnedAsWritten(t *testing.T) {
+	t.Parallel()
+	const separators = "a\u2028b\u2029c \\u2028 \\\u2029 \\\\u2029"
+	qry := startQuestions(t, "名前は？ "+separators)
+
+	page := openPage(t, qry.url())
+	// 質問文は Markdown として表示が変わるので、ラベルで探さず Tab キーで入力欄に移る。
+	page.press(kb.Tab)
+	page.typeText(separators)
+	page.click("button", "送信")
+
+	got := qry.wait()
+	// JSON では「\」が「\\」になるだけ。
+	const want = "a\u2028b\u2029c \\\\u2028 \\\\\u2029 \\\\\\\\u2029"
+	for _, field := range []string{`"question": "名前は？ ` + want + `"`, `"text": "` + want + `"`} {
+		if !strings.Contains(got.Stdout, field) {
+			t.Errorf("stdout に %q がない:\n%q", field, got.Stdout)
 		}
 	}
 }
