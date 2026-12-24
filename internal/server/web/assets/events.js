@@ -24,7 +24,7 @@ let timer = null;
 
 /**
  * つなぐ。切れたら、disconnectEvents を呼ぶまで打ち切りなくつなぎ直す。
- *   onConnected()        同じセッションにつながった
+ *   onConnected()        同じセッションにつながっている。つながった後も数秒おきに呼ぶ
  *   onLost()             切れた。つなぎ直しに失敗するたびにも呼ぶ
  *   onRemaining(ミリ秒)  残り時間が届いた。つなぎ直した直後にも呼ぶ
  *   onReplaced()         別のセッションにつながった。以後はつなぎ直さない
@@ -35,8 +35,7 @@ export function connectEvents(callbacks) {
   openSocket(startConnecting());
 }
 
-/** 今の接続を捨てて、すぐにつなぎ直す。 */
-export async function reconnectEvents() {
+async function reconnect() {
   const signal = startConnecting();
   // WebSocket は、失敗が続くとブラウザが次の接続を遅らせる。長く切れた後もすぐに復帰できるよう、
   // HTTP で届くことを確かめてからつなぐ。
@@ -95,6 +94,7 @@ const receive = {
   },
   ping() {
     loseAfter(SILENCE_LIMIT);
+    handlers.onConnected();
   },
   remaining({ milliseconds }) {
     handlers.onRemaining(milliseconds);
@@ -112,6 +112,6 @@ function loseAfter(limit) {
 
 function lose() {
   disconnectEvents();
-  timer = setTimeout(reconnectEvents, RETRY_DELAY);
+  timer = setTimeout(reconnect, RETRY_DELAY);
   handlers.onLost();
 }

@@ -30,6 +30,9 @@ export function markLost() {
 }
 
 export function markConnected() {
+  if (!lost) {
+    return;
+  }
   clearLost();
   update();
 }

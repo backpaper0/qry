@@ -4,7 +4,7 @@ import { showCancelled, showSubmitted } from "./completion.js";
 import { isConnected, markConnected, markLost, resetConnection, setUnconfirmed } from "./connection.js";
 import { enableEndingButtons, lockControls, unlockControls } from "./controls.js";
 import { showEnded } from "./ended.js";
-import { connectEvents, disconnectEvents, reconnectEvents } from "./events.js";
+import { connectEvents, disconnectEvents } from "./events.js";
 import { stopProtectingInput } from "./protection.js";
 import { tabId } from "./tab.js";
 
@@ -80,10 +80,10 @@ async function requestEnd(status, request, unconfirmedMessage) {
   enableEndingButtons(isConnected());
   // ended なら、終わり方が /api/events で届くのを待つ。
   if (result === "unconfirmed") {
-    // 自動では再送しない。つながった先が同じセッションと分かれば、もう一度操作できる。
+    // 自動では再送しない。同じセッションにつながっていると分かれば、もう一度操作できる。
+    // 終わり方が届く途中かもしれないので、/api/events の今の接続は捨てずに次の ping を待つ。
     connectionLost();
     setUnconfirmed(unconfirmedMessage);
-    reconnectEvents();
   }
 }
 
