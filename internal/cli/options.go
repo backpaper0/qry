@@ -16,8 +16,11 @@ import (
 // options は、引数から決まる 1 回の起動の内容。
 type options struct {
 	// version が true なら、版を出すだけで終わる。
-	version       bool
-	questionnaire questionnaire.Questionnaire
+	version bool
+	// structured なら、構造化形式の質問票を file から読む。そうでなければ texts を質問文とする。
+	structured bool
+	file       string
+	texts      []string
 	// port は固定するポート。0 なら空いているポートを使う。
 	port int
 	// noOpen なら、ブラウザを自動で開かない。
@@ -26,8 +29,9 @@ type options struct {
 	timeout time.Duration
 }
 
-// parseOptions は引数を解釈し、質問票を読み込む。返すエラーはすべて呼び出し元の誤り（終了コード 2）。
-func parseOptions(args []string, stdin io.Reader) (options, error) {
+// parseOptions は引数と環境変数を解釈する。返すエラーはすべて呼び出し元の誤り（終了コード 2）。
+// 質問票はまだ読まない。
+func parseOptions(args []string) (options, error) {
 	flags := pflag.NewFlagSet("qry", pflag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.Usage = func() {}
@@ -42,20 +46,14 @@ func parseOptions(args []string, stdin io.Reader) (options, error) {
 	if *version {
 		return options{version: true}, nil
 	}
-	opts := options{noOpen: *noOpen}
+	opts := options{noOpen: *noOpen, structured: flags.Changed("file"), file: *file, texts: flags.Args()}
+	if opts.structured && len(opts.texts) > 0 {
+		return options{}, errors.New("質問を並べる形式と -f は併用できません。どちらか一方にしてください")
+	}
+	if !opts.structured && len(opts.texts) == 0 {
+		return options{}, errors.New("質問がありません")
+	}
 	var err error
-	if flags.Changed("file") && flags.NArg() > 0 {
-		err = errors.New("質問を並べる形式と -f は併用できません。どちらか一方にしてください")
-	} else if flags.Changed("file") {
-		opts.questionnaire, err = readQuestionnaire(*file, stdin)
-	} else if flags.NArg() == 0 {
-		err = errors.New("質問がありません")
-	} else {
-		opts.questionnaire, err = questionnaire.FromTexts(flags.Args())
-	}
-	if err != nil {
-		return options{}, err
-	}
 	if flags.Changed("port") {
 		opts.port, err = parsePort("--port", *port)
 	} else if env := os.Getenv("QRY_PORT"); env != "" {
@@ -89,6 +87,14 @@ func parsePort(source, value string) (int, error) {
 		return 0, fmt.Errorf("%s には 1 から 65535 までの番号を指定してください: %q", source, value)
 	}
 	return int(port), nil
+}
+
+// loadQuestionnaire は、オプションに従って質問票を用意する。返すエラーはすべて呼び出し元の誤り（終了コード 2）。
+func (o options) loadQuestionnaire(stdin io.Reader) (questionnaire.Questionnaire, error) {
+	if o.structured {
+		return readQuestionnaire(o.file, stdin)
+	}
+	return questionnaire.FromTexts(o.texts)
 }
 
 // readQuestionnaire は、構造化形式の質問票を path から読む。「-」なら stdin から読む。

@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/backpaper0/qry/internal/browser"
+	"github.com/backpaper0/qry/internal/questionnaire"
 	"github.com/backpaper0/qry/internal/result"
 	"github.com/backpaper0/qry/internal/server"
 	"github.com/backpaper0/qry/internal/session"
@@ -53,14 +54,13 @@ qry がリモートで動いている場合は、手元のマシンでポート�
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// 制限時間は起動時から数えるので、質問票を読むのを待つ間も含める。
 	started := time.Now()
-	opts, err := parseOptions(args, stdin)
+	opts, err := parseOptions(args)
 	if errors.Is(err, pflag.ErrHelp) {
 		fmt.Fprint(stdout, helpText)
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "エラー: %v\n使い方は qry --help で確かめられます。\n", err)
-		return exitUsageError
+		return usageError(stderr, err)
 	}
 	if opts.version {
 		fmt.Fprintln(stdout, versionText())
@@ -70,7 +70,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if opts.timeout > 0 {
 		deadline = started.Add(opts.timeout)
 	}
-	outcome, err := runSession(opts, deadline, stderr)
+	sess := session.New(deadline)
+	finishOnInterruption(sess)
+	q, err := waitQuestionnaire(sess, opts, stdin)
+	if err != nil {
+		return usageError(stderr, err)
+	}
+	outcome, err := runSession(sess, q, opts, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "エラー: %v\n", err)
 		return exitRuntimeError
@@ -86,23 +92,54 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return exitCodes[outcome.Status]
 }
 
-// runSession は、質問票をブラウザに出し、セッションが終わるまで待つ。
-// deadline は制限時間の切れる時刻で、ゼロ値なら無制限。
-func runSession(opts options, deadline time.Time, stderr io.Writer) (session.Outcome, error) {
+func usageError(stderr io.Writer, err error) int {
+	fmt.Fprintf(stderr, "エラー: %v\n使い方は qry --help で確かめられます。\n", err)
+	return exitUsageError
+}
+
+// finishOnInterruption は、シグナルが届いたらセッションを中断で終える。
+// 先に別の終わり方を受け付けていれば、そちらが有効になる。
+func finishOnInterruption(sess *session.Session) {
 	// 受け取るのはやめない。終わった後に届いたシグナルで、結果を出す前に止まらないようにするため。
 	signals := make(chan os.Signal, 1)
 	for sig := range interruptions {
 		signal.Notify(signals, sig)
 	}
+	go func() {
+		sig := <-signals
+		sess.Finish(session.Outcome{Status: session.Interrupted, Signal: sig.(syscall.Signal)})
+	}()
+}
 
-	sess := session.New(deadline)
+// waitQuestionnaire は、質問票を読み終えるかセッションが終わるまで待つ。stdin が閉じなくても、
+// 時間切れと中断で終われるようにする。先にセッションが終わったときは、空の質問票を返す。
+func waitQuestionnaire(sess *session.Session, opts options, stdin io.Reader) (questionnaire.Questionnaire, error) {
+	type loaded struct {
+		questionnaire questionnaire.Questionnaire
+		err           error
+	}
+	done := make(chan loaded, 1)
+	go func() {
+		q, err := opts.loadQuestionnaire(stdin)
+		done <- loaded{q, err}
+	}()
+	select {
+	case l := <-done:
+		return l.questionnaire, l.err
+	case <-sess.Done():
+		return questionnaire.Questionnaire{}, nil
+	}
+}
+
+// runSession は、質問票をブラウザに出し、セッションが終わるまで待つ。
+func runSession(sess *session.Session, q questionnaire.Questionnaire, opts options, stderr io.Writer) (session.Outcome, error) {
 	select {
 	case <-sess.Done():
-		// 質問票を読む間に時間切れになった。もう答えられないので、画面は開かない。
+		// 質問票を読む間に終わった。もう答えられないので、画面は開かない。
 		return sess.Outcome(), nil
 	default:
 	}
-	srv, err := server.Start(opts.questionnaire, sess, opts.port)
+	srv, err := server.Start(q, sess, opts.port)
 	if errors.Is(err, syscall.EADDRINUSE) && opts.port != 0 {
 		return session.Outcome{}, fmt.Errorf("ポート %d は使用中です。別の qry が回答待ちの可能性があります", opts.port)
 	}
@@ -121,9 +158,6 @@ func runSession(opts options, deadline time.Time, stderr io.Writer) (session.Out
 		select {
 		case <-sess.Done():
 			return sess.Outcome(), nil
-		case sig := <-signals:
-			// 先に別の終わり方を受け付けていれば、そちらが有効になる。
-			sess.Finish(session.Outcome{Status: session.Interrupted, Signal: sig.(syscall.Signal)})
 		case err := <-srv.Failed():
 			return session.Outcome{}, fmt.Errorf("サーバーが止まりました: %w", err)
 		case err := <-opened:
