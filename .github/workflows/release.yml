@@ -18,12 +18,8 @@ jobs:
           fetch-depth: 0
       - name: プラグインの版がタグと一致することを確かめる
         run: scripts/check-plugin-version.sh "$GITHUB_REF_NAME"
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-      - uses: goreleaser/goreleaser-action@v7
-        with:
-          version: "~> v2"
-          args: release --clean
+      # ツールの版は mise.toml で決める。
+      - uses: jdx/mise-action@v5
+      - run: goreleaser release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
