@@ -4,12 +4,15 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/chromedp/chromedp/kb"
 )
 
 // remaining は、下部のバーに出ている残り時間。
 type remaining struct {
 	Text string
-	// Warning は、残り時間の文字が警告色かどうか。
+	// Warning は、残り時間の文字が、同じバーの「未回答」と違う色で目立っているかどうか。
 	Warning bool
 }
 
@@ -21,12 +24,8 @@ func (p *page) remaining() remaining {
 	eventually(p.t, "残り時間が出る", func() bool {
 		got = eval[remaining](p, `(() => {
 			const timer = document.querySelector("[role=timer]");
-			const probe = document.createElement("i");
-			probe.style.color = "var(--warn)";
-			document.body.append(probe);
-			const warn = getComputedStyle(probe).color;
-			probe.remove();
-			return { Text: timer.innerText, Warning: getComputedStyle(timer).color === warn };
+			const label = [...document.querySelectorAll("span")].find((e) => e.textContent === "未回答");
+			return { Text: timer.innerText, Warning: getComputedStyle(timer).color !== getComputedStyle(label).color };
 		})()`)
 		return got.Text != ""
 	})
@@ -116,21 +115,12 @@ func TestRemainingTimeMilestones(t *testing.T) {
 func TestRemainingTimeFollowsQryClock(t *testing.T) {
 	t.Parallel()
 	qry := start(t, command{Args: []string{"--timeout", "25m", "名前は？"}})
-	page := openPage(t, "about:blank")
-	page.runBeforeLoad(`
-		const now = performance.now.bind(performance);
-		let skew = 0;
-		performance.now = () => now() + skew;
-		window.advanceClock = (minutes) => { skew += minutes * 60000; };
-		const wall = Date.now;
-		Date.now = () => wall() + 3600000;
-	`)
-	page.navigate(qry.url())
+	page := openPageWithSkewableClock(t, qry.url())
 	if got := page.remaining().Text; got != "残り 25 分" {
 		t.Fatalf("時計がずれたブラウザの残り時間 = %q, want %q", got, "残り 25 分")
 	}
 
-	eval[bool](page, `(advanceClock(10), true)`)
+	page.skewClock(10 * time.Minute)
 
 	eventually(t, "ブラウザの時計で残り時間が減る", func() bool { return page.remaining().Text == "残り 15 分" })
 	eventually(t, "qry の残り時間に戻る", func() bool { return page.remaining().Text == "残り 25 分" })
@@ -150,12 +140,16 @@ func TestRemainingTimeFitsNarrowScreen(t *testing.T) {
 	if !page.inView("timer", "") {
 		t.Error("残り時間が見えない")
 	}
-	if width := eval[int](page, "document.documentElement.scrollWidth"); width > 345 {
-		t.Errorf("横にはみ出している: %d", width)
-	}
-	// Tab キーで移動した先が、高くなったバーに隠れない。
-	if bar, padding := eval[float64](page, `document.querySelector("[role=timer]").parentElement.offsetHeight`),
-		eval[float64](page, `parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)`); bar > padding {
-		t.Errorf("バーの高さ %v が scroll-padding-bottom %v を超えている", bar, padding)
+	assertFitsWidth(t, page, 345)
+	// Tab キーで移動した先の入力欄は、高くなったバーに隠れず、中央まで見える。
+	for i := range 30 {
+		page.press(kb.Tab)
+		if !eval[bool](page, `(() => {
+			const field = document.activeElement;
+			const { left, right, top, bottom } = field.getBoundingClientRect();
+			return field.matches("textarea") && document.elementFromPoint((left + right) / 2, (top + bottom) / 2) === field;
+		})()`) {
+			t.Fatalf("Tab キーで移動した質問 %d の入力欄が隠れている", i+1)
+		}
 	}
 }

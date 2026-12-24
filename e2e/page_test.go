@@ -401,6 +401,14 @@ func (p *page) setWidth(width int64) {
 	p.do(chromedp.EmulateViewport(width, 740))
 }
 
+// assertFitsWidth は、幅 width の画面で横スクロールが要らないことを確かめる。
+func assertFitsWidth(t *testing.T, page *page, width int) {
+	t.Helper()
+	if got := eval[int](page, "document.documentElement.scrollWidth"); got > width {
+		t.Errorf("幅 %dpx の画面の内容の幅 = %dpx", width, got)
+	}
+}
+
 // setColorScheme は、OS の配色の設定を "light" か "dark" にする。
 func (p *page) setColorScheme(scheme string) {
 	p.t.Helper()

@@ -312,10 +312,3 @@ func TestWideCodeAndTablesScrollInsideThemselves(t *testing.T) {
 		t.Errorf("横スクロールする部分 = %q, want %q", got, want)
 	}
 }
-
-func assertFitsWidth(t *testing.T, page *page, width int) {
-	t.Helper()
-	if got := eval[int](page, "document.documentElement.scrollWidth"); got > width {
-		t.Errorf("幅 %dpx の画面の内容の幅 = %dpx", width, got)
-	}
-}

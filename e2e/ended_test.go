@@ -165,9 +165,7 @@ func TestEndedReasonStaysAtTopWhileScrolling(t *testing.T) {
 	if !page.inView("alert", "") {
 		t.Error("スクロールした位置から、終わった理由が見えない")
 	}
-	if width := eval[int](page, "document.documentElement.scrollWidth"); width > 360 {
-		t.Errorf("横にはみ出している: %d", width)
-	}
+	assertFitsWidth(t, page, 360)
 }
 
 func TestCancelConfirmationClosesWhenSessionEnds(t *testing.T) {

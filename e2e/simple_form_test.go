@@ -19,11 +19,7 @@ func TestSubmitReturnsAnswersAsJSON(t *testing.T) {
 	page.fill("好きな言語は？", "Go")
 	page.click("button", "送信")
 
-	got := qry.wait()
-	if got.ExitCode != 0 {
-		t.Errorf("終了コード = %d, want 0", got.ExitCode)
-	}
-	want := `{
+	assertSubmitted(t, qry.wait(), `{
   "status": "submitted",
   "answers": [
     {
@@ -40,10 +36,7 @@ func TestSubmitReturnsAnswersAsJSON(t *testing.T) {
     }
   ]
 }
-`
-	if got.Stdout != want {
-		t.Errorf("stdout = %s\nwant %s", got.Stdout, want)
-	}
+`)
 }
 
 func TestAnswerTextIsReturnedAsWritten(t *testing.T) {
@@ -194,9 +187,7 @@ func TestNarrowPageDoesNotScrollHorizontally(t *testing.T) {
 	page := openPage(t, startQuestions(t, "https://example.com/"+strings.Repeat("long", 40), "所属は？").url())
 
 	page.setWidth(360)
-	if got := eval[int](page, "document.documentElement.scrollWidth"); got > 360 {
-		t.Errorf("幅 360px の画面の内容の幅 = %dpx", got)
-	}
+	assertFitsWidth(t, page, 360)
 }
 
 func host(t *testing.T, rawURL string) string {

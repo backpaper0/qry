@@ -339,9 +339,7 @@ func TestDisconnectionBannerFitsNarrowScreen(t *testing.T) {
 	page.waitText(reconnecting)
 	page.advanceClock(30 * time.Second)
 	page.waitText(maybeExited)
-	if width := eval[int](page, "document.documentElement.scrollWidth"); width > 360 {
-		t.Errorf("横にはみ出している: %d", width)
-	}
+	assertFitsWidth(t, page, 360)
 }
 
 // 残り時間は、切れている間もブラウザの時計で減り、つなぎ直すと qry に合わせ直す。
@@ -349,20 +347,13 @@ func TestRemainingTimeIsCorrectedAfterReconnecting(t *testing.T) {
 	t.Parallel()
 	qry := start(t, command{Args: []string{"--timeout", "25m", "名前は？"}})
 	relay := startRelay(t, qry.url())
-	page := openPage(t, "about:blank")
-	page.runBeforeLoad(`
-		const now = performance.now.bind(performance);
-		let skew = 0;
-		performance.now = () => now() + skew;
-		window.skipMinutes = (minutes) => { skew += minutes * 60000; };
-	`)
-	page.navigate(relay.url())
+	page := openPageWithSkewableClock(t, relay.url())
 	page.remaining()
 
 	for range 2 {
 		relay.cut()
 		page.waitText(reconnecting)
-		eval[bool](page, `(skipMinutes(10), true)`)
+		page.skewClock(10 * time.Minute)
 		eventually(t, "切れている間も残り時間が減る", func() bool { return page.remaining().Text == "残り 15 分" })
 
 		relay.resume()
