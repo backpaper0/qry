@@ -30,7 +30,7 @@ export function markLost() {
 }
 
 export function markConnected() {
-  stopWaiting();
+  clearLost();
   update();
 }
 
@@ -43,8 +43,14 @@ export function setUnconfirmed(message) {
   update();
 }
 
-/** セッションが終わったら呼ぶ。以後、帯は変えない。 */
-export function stopWaiting() {
+/** 切れた状態も、操作についての文も取り消し、帯を消す。セッションが終わったら呼ぶ。 */
+export function resetConnection() {
+  clearLost();
+  unconfirmed = null;
+  update();
+}
+
+function clearLost() {
   clearTimeout(timer);
   lost = false;
   maybeExited = false;

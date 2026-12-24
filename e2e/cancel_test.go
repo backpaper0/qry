@@ -21,9 +21,7 @@ func TestCancelWithoutInputEndsWithoutConfirmation(t *testing.T) {
 
 	want := "キャンセルしました。このタブを閉じて、ターミナルに戻ってください。"
 	page.waitText(want)
-	if got := strings.TrimSpace(page.text()); got != want {
-		t.Errorf("画面 = %q, want %q", got, want)
-	}
+	assertOnlyText(t, page, want)
 	assertCancelled(t, qry.wait())
 }
 

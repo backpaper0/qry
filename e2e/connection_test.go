@@ -277,6 +277,40 @@ func TestOwnSubmitIsRecognizedWithoutResponse(t *testing.T) {
 	}
 }
 
+// 応答を待つ間に接続切れの帯が出ていても、完了後はメッセージだけになる。
+func TestCompletionHidesDisconnectionBanner(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		act  func(*page)
+		want string
+	}{
+		"送信": {
+			func(p *page) { p.fill("名前は？", "うらがみ"); p.click("button", "送信") },
+			"送信しました。このタブを閉じて、ターミナルに戻ってください。",
+		},
+		"キャンセル": {
+			func(p *page) { p.click("button", "キャンセル") },
+			"キャンセルしました。このタブを閉じて、ターミナルに戻ってください。",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			relay := startRelay(t, startQuestions(t, "名前は？").url())
+			page := openPage(t, relay.url())
+			resume := page.holdRequestBy("*/api/*", func() { tt.act(page) })
+			relay.cut()
+			page.waitText(reconnecting)
+
+			// 次に接続し直す前に、応答だけが届く。
+			relay.resume()
+			resume()
+
+			page.waitText(tt.want)
+			assertOnlyText(t, page, tt.want)
+		})
+	}
+}
+
 func TestInputIsRestoredWithFocusAfterLostSubmit(t *testing.T) {
 	t.Parallel()
 	qry := startQuestions(t, "名前は？")

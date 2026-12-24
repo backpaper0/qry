@@ -164,6 +164,19 @@ func (p *page) closed() bool {
 // 返した関数を呼ぶと、止めたリクエストを送る。
 func (p *page) holdRequest(pattern, url string) (resume func()) {
 	p.t.Helper()
+	return p.holdRequestBy(pattern, func() {
+		p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+			// Navigate は読み込みの完了を待つので、止めている間は使えない。
+			_, err := chromedp.Call(ctx, cdppage.Navigate, cdppage.NavigateParams{URL: url})
+			return chromedp.Void{}, err
+		})
+	})
+}
+
+// holdRequestBy は act を行い、それで起きる、pattern に合うリクエストが送られる直前で止めて返る。
+// 返した関数を呼ぶと、止めたリクエストを送る。
+func (p *page) holdRequestBy(pattern string, act func()) (resume func()) {
+	p.t.Helper()
 	var held fetch.EventRequestPaused
 	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
 		params := fetch.EnableParams{Patterns: []*fetch.RequestPattern{{URLPattern: pattern}}}
@@ -172,9 +185,8 @@ func (p *page) holdRequest(pattern, url string) (resume func()) {
 		}
 		var err error
 		held, err = chromedp.WaitEvent(fetch.RequestPaused, nil, func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
-			// Navigate は読み込みの完了を待つので、止めている間は使えない。
-			_, err := chromedp.Call(ctx, cdppage.Navigate, cdppage.NavigateParams{URL: url})
-			return chromedp.Void{}, err
+			act()
+			return chromedp.Void{}, nil
 		})(ctx, t)
 		return chromedp.Void{}, err
 	})

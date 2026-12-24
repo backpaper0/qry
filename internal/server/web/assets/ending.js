@@ -1,7 +1,7 @@
 // セッションの終わりと、このタブの状態。自分のタブの操作（送信とキャンセル）で終える処理もここに集める。
 import { cancel, submit } from "./api.js";
 import { showCancelled, showSubmitted } from "./completion.js";
-import { isConnected, markConnected, markLost, setUnconfirmed, stopWaiting } from "./connection.js";
+import { isConnected, markConnected, markLost, resetConnection, setUnconfirmed } from "./connection.js";
 import { enableEndingButtons, lockControls, unlockControls } from "./controls.js";
 import { showEnded } from "./ended.js";
 import { connectEvents, disconnectEvents, reconnectEvents } from "./events.js";
@@ -31,13 +31,13 @@ export function watchSession({ onRemaining }) {
       enableEndingButtons(true);
     },
     onLost: connectionLost,
-    onReplaced: () => endByOthers("replaced"),
+    onReplaced: () => showEndedElsewhere("replaced"),
     onEnded({ status, tab }) {
       // 自分の操作で終わったときも、応答より先に届いたり、応答だけが失われたりする。
       if (tab === tabId) {
-        complete(status);
+        showCompleted(status);
       } else {
-        endByOthers(status);
+        showEndedElsewhere(status);
       }
     },
   });
@@ -45,15 +45,16 @@ export function watchSession({ onRemaining }) {
 
 /** 回答を送信し、受け付けられたら完了の画面に切り替える。 */
 export function submitAnswers(inputs) {
-  return end("submitted", () => submit(inputs), "送信できたか確認できませんでした。");
+  return requestEnd("submitted", () => submit(inputs), "送信できたか確認できませんでした。");
 }
 
 /** セッションをキャンセルし、受け付けられたら完了の画面に切り替える。 */
 export function cancelSession() {
-  return end("cancelled", cancel, "キャンセルできたか確認できませんでした。");
+  return requestEnd("cancelled", cancel, "キャンセルできたか確認できませんでした。");
 }
 
-async function end(status, request, unconfirmedMessage) {
+/** セッションを終えるよう qry に求め、その結果を画面に反映する。 */
+async function requestEnd(status, request, unconfirmedMessage) {
   if (!isAnswering()) {
     return;
   }
@@ -67,11 +68,11 @@ async function end(status, request, unconfirmedMessage) {
     return;
   }
   if (result === "accepted") {
-    complete(status);
+    showCompleted(status);
     return;
   }
   if (result === "replaced") {
-    endByOthers("replaced");
+    showEndedElsewhere("replaced");
     return;
   }
   state = "answering";
@@ -91,9 +92,9 @@ function connectionLost() {
   enableEndingButtons(false);
 }
 
-/** 自分のタブの操作で終わった。 */
-function complete(status) {
-  finish("completed");
+/** 自分のタブの操作で終わった表示にする。要求は送らない。 */
+function showCompleted(status) {
+  leaveAnswering("completed");
   stopProtectingInput();
   if (status === "submitted") {
     showSubmitted();
@@ -102,15 +103,16 @@ function complete(status) {
   }
 }
 
-/** 自分のタブの操作以外で終わった。 */
-function endByOthers(status) {
-  finish("ended");
+/** 自分のタブの操作以外で終わった表示にする。要求は送らない。 */
+function showEndedElsewhere(status) {
+  leaveAnswering("ended");
   showEnded(status);
 }
 
-function finish(finalState) {
+/** 終わった状態にし、qry との接続をやめる。帯も消えるので、理由はこの後に出す。 */
+function leaveAnswering(finalState) {
   state = finalState;
   disconnectEvents();
-  stopWaiting();
+  resetConnection();
   unlockControls();
 }

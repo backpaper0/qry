@@ -90,7 +90,13 @@ func TestSubmittedPageShowsOnlyCompletionMessage(t *testing.T) {
 
 	want := "送信しました。このタブを閉じて、ターミナルに戻ってください。"
 	page.waitText(want)
-	if got := strings.TrimSpace(page.text()); got != want {
+	assertOnlyText(t, page, want)
+}
+
+// assertOnlyText は、画面に want だけが見えていることを確かめる。
+func assertOnlyText(t *testing.T, p *page, want string) {
+	t.Helper()
+	if got := strings.TrimSpace(p.text()); got != want {
 		t.Errorf("画面 = %q, want %q", got, want)
 	}
 }
