@@ -1,0 +1,13 @@
+{
+  "name": "qry",
+  "description": "コーディングエージェントがブラウザでユーザーに質問する qry のマーケットプレイス",
+  "owner": {
+    "name": "Uragami Taichi"
+  },
+  "plugins": [
+    {
+      "name": "qry",
+      "source": "./"
+    }
+  ]
+}
