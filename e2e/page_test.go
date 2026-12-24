@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/chromedp/cdproto/accessibility"
 	"github.com/chromedp/cdproto/cdp"
@@ -80,6 +81,49 @@ func (p *page) click(role, name string) {
 		q := res.Quads[0]
 		return chromedp.MouseClickXY((q[0]+q[4])/2, (q[1]+q[5])/2)(ctx, t)
 	})
+}
+
+// press は、フォーカスのある場所で key を押す。
+func (p *page) press(key string, modifiers ...chromedp.Modifier) {
+	p.t.Helper()
+	p.do(chromedp.KeyEvent(key, chromedp.KeyModifiers(modifiers...)))
+}
+
+// typeText は、フォーカスを変えずに、今フォーカスのある入力欄に text を入力する。
+// IME の変換中なら、変換中の文字を text で確定する。
+func (p *page) typeText(text string) {
+	p.t.Helper()
+	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		_, err := chromedp.Call(ctx, input.InsertText, input.InsertTextParams{Text: text})
+		return chromedp.Void{}, err
+	})
+}
+
+// compose は、今フォーカスのある入力欄で text を IME の変換中の状態にする。
+func (p *page) compose(text string) {
+	p.t.Helper()
+	end := int64(len(utf16.Encode([]rune(text))))
+	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		_, err := chromedp.Call(ctx, input.ImeSetComposition, input.ImeSetCompositionParams{Text: text, SelectionStart: end, SelectionEnd: end})
+		return chromedp.Void{}, err
+	})
+}
+
+// inView は、役割とラベルが一致する要素の全体が、今スクロールせずに見える位置にあるかを返す。
+func (p *page) inView(role, name string) bool {
+	p.t.Helper()
+	node := p.find(role, name)
+	height := eval[float64](p, "innerHeight")
+	var visible bool
+	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		res, err := chromedp.Call(ctx, dom.GetContentQuads, dom.GetContentQuadsParams{BackendNodeID: node})
+		if err == nil {
+			q := res.Quads[0]
+			visible = q[1] >= 0 && q[5] <= height
+		}
+		return chromedp.Void{}, err
+	})
+	return visible
 }
 
 // within は、役割とラベルが一致する要素の中だけを探す page を返す。
