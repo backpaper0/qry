@@ -35,7 +35,19 @@ type page struct {
 // openPage は、ほかのテストと Cookie や sessionStorage を共有しない新しいタブで url を開く。
 func openPage(t *testing.T, url string) *page {
 	t.Helper()
-	tab, cancel := chromedp.NewContext(browserContext, chromedp.WithNewBrowserContext())
+	return openTab(t, url, browserContext, chromedp.WithNewBrowserContext())
+}
+
+// openTab は、同じブラウザの新しいタブで url を開く。接続の数の上限などは p のタブと共有する。
+// 新しいタブが前に出るので、p のタブは以後クリックなどの操作ができない。p を閉じると、このタブも閉じる。
+func (p *page) openTab(url string) *page {
+	p.t.Helper()
+	return openTab(p.t, url, p.ctx)
+}
+
+func openTab(t *testing.T, url string, parent context.Context, opts ...chromedp.ContextOption) *page {
+	t.Helper()
+	tab, cancel := chromedp.NewContext(parent, opts...)
 	t.Cleanup(cancel)
 	p := &page{t: t, ctx: tab, cancel: cancel}
 	// 最初の Do に期限付きの context を渡すと、期限とともにタブが閉じる。

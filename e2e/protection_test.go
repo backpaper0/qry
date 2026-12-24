@@ -63,3 +63,39 @@ func request(t *testing.T, method, url, contentType, body string) *http.Response
 	res.Body.Close()
 	return res
 }
+
+// WebSocket には CORS の制限がないので、ほかの Web サイトの画面からつなぐのを断る。
+// ブラウザは Origin を偽れない。画面からは試せないので HTTP を直接呼ぶ。
+func TestEventsAreNotReadableFromOtherSites(t *testing.T) {
+	t.Parallel()
+	qry := startQuestions(t, "名前は？")
+	for origin, want := range map[string]int{
+		// 画面自身からはつながることも確かめる。
+		"http://" + host(t, qry.url()): http.StatusSwitchingProtocols,
+		"https://example.com":          http.StatusForbidden,
+		"http://127.0.0.1:1":           http.StatusForbidden,
+		"null":                         http.StatusForbidden,
+	} {
+		req, err := http.NewRequest(http.MethodGet, qry.url()+"api/events", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, value := range map[string]string{
+			"Origin":                origin,
+			"Connection":            "Upgrade",
+			"Upgrade":               "websocket",
+			"Sec-WebSocket-Version": "13",
+			"Sec-WebSocket-Key":     "MDEyMzQ1Njc4OWFiY2RlZg==",
+		} {
+			req.Header.Set(name, value)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("Origin %q からの接続の応答 = %d, want %d", origin, res.StatusCode, want)
+		}
+	}
+}

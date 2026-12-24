@@ -1,13 +1,12 @@
 // サーバーとつないだままにして、セッションの終了と、接続が切れたことをその場で知る接続。
 //
-// サーバーが送るイベント（data は JSON）:
+// WebSocket でつなぐ。サーバーが送るメッセージは { event, data } の JSON で、event は次のどれか。
 //   session { id }          つながるたびに最初に届く。つながった先のセッション ID
 //   ping    {}              つながっている間、数秒おきに届く
 //   remaining { milliseconds } 残り時間。制限時間があるときだけ、session の直後と、その後も定期的に届く
-//   ended   { status, tab } セッションの終わり方と、終わらせたタブの ID。これが最後のイベントになる
+//   ended   { status, tab } セッションの終わり方と、終わらせたタブの ID。これが最後のメッセージになる
 //
-// EventSource の自動の再接続には任せない。中継が HTTP のエラーを返すとやめてしまい、
-// エラーなしに途絶えた接続（スリープや ssh の切断の後）には気づけないため。
+// 途絶えた接続（スリープや ssh の切断の後）ではエラーも起きないので、何も届かなければ切れたとみなす。
 import { sessionId, tabId } from "./tab.js";
 
 /** 切れてから次につなぐまで。 */
@@ -18,7 +17,8 @@ const CONNECT_LIMIT = 5_000;
 const SILENCE_LIMIT = 10_000;
 
 let handlers = null;
-let source = null;
+// 今の接続か、つなぐ途中の処理をやめるためのもの。
+let controller = null;
 // 途絶えたとみなすまでか、次につなぐまでの、どちらか 1 つ。
 let timer = null;
 
@@ -32,44 +32,78 @@ let timer = null;
  */
 export function connectEvents(callbacks) {
   handlers = callbacks;
-  connect();
+  openSocket(startConnecting());
 }
 
 /** 今の接続を捨てて、すぐにつなぎ直す。 */
-export function reconnectEvents() {
-  connect();
+export async function reconnectEvents() {
+  const signal = startConnecting();
+  // WebSocket は、失敗が続くとブラウザが次の接続を遅らせる。長く切れた後もすぐに復帰できるよう、
+  // HTTP で届くことを確かめてからつなぐ。
+  if (await isReachable(signal)) {
+    openSocket(signal);
+  } else if (!signal.aborted) {
+    lose();
+  }
 }
 
 /** 接続を閉じる。以後はつなぎ直さない。 */
 export function disconnectEvents() {
   clearTimeout(timer);
-  source?.close();
-  source = null;
+  controller?.abort();
+  controller = null;
 }
 
-function connect() {
+/** 前の接続を捨てる。返す signal は、これからの接続を捨てるときに中止される。 */
+function startConnecting() {
   disconnectEvents();
-  source = new EventSource(`/api/events?tab=${encodeURIComponent(tabId)}`);
+  controller = new AbortController();
   loseAfter(CONNECT_LIMIT);
-  source.addEventListener("error", lose);
-  source.addEventListener("session", (event) => {
-    if (JSON.parse(event.data).id !== sessionId) {
+  return controller.signal;
+}
+
+async function isReachable(signal) {
+  try {
+    const response = await fetch("/", { method: "HEAD", signal });
+    return response.ok && !signal.aborted;
+  } catch {
+    return false;
+  }
+}
+
+function openSocket(signal) {
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${protocol}//${location.host}/api/events?tab=${encodeURIComponent(tabId)}`);
+  signal.addEventListener("abort", () => socket.close());
+  // つながらないときも close が起きる。
+  socket.addEventListener("close", lose, { signal });
+  socket.addEventListener("message", (message) => {
+    const { event, data } = JSON.parse(message.data);
+    receive[event](data);
+  }, { signal });
+}
+
+const receive = {
+  session({ id }) {
+    if (id !== sessionId) {
       disconnectEvents();
       handlers.onReplaced();
       return;
     }
     loseAfter(SILENCE_LIMIT);
     handlers.onConnected();
-  });
-  source.addEventListener("ping", () => loseAfter(SILENCE_LIMIT));
-  source.addEventListener("remaining", (event) => {
-    handlers.onRemaining(JSON.parse(event.data).milliseconds);
-  });
-  source.addEventListener("ended", (event) => {
+  },
+  ping() {
+    loseAfter(SILENCE_LIMIT);
+  },
+  remaining({ milliseconds }) {
+    handlers.onRemaining(milliseconds);
+  },
+  ended(end) {
     disconnectEvents();
-    handlers.onEnded(JSON.parse(event.data));
-  });
-}
+    handlers.onEnded(end);
+  },
+};
 
 function loseAfter(limit) {
   clearTimeout(timer);
@@ -78,6 +112,6 @@ function loseAfter(limit) {
 
 function lose() {
   disconnectEvents();
-  timer = setTimeout(connect, RETRY_DELAY);
+  timer = setTimeout(reconnectEvents, RETRY_DELAY);
   handlers.onLost();
 }

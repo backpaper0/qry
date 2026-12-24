@@ -1,10 +1,12 @@
 package server
 
 import (
-	"encoding/json"
-	"fmt"
+	"context"
 	"net/http"
 	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 
 	"github.com/backpaper0/qry/internal/session"
 )
@@ -16,7 +18,13 @@ const remainingInterval = 10 * time.Second
 // エラーが起きないまま何も届かなくなる。画面は、しばらく届かなければ切れたとみなす（events.js の SILENCE_LIMIT）。
 const pingInterval = 3 * time.Second
 
-// タブが /api/events で受け取るイベント。名前がイベントの種類、構造体が data の JSON。
+// event は、タブが /api/events で受け取るメッセージ。WebSocket の 1 つのメッセージに、JSON で 1 つ入れる。
+type event struct {
+	Name string `json:"event"`
+	Data any    `json:"data"`
+}
+
+// イベントごとの data。
 type (
 	// sessionEvent（session）は、つながるたびに最初に送る。
 	// つなぎ直した先が同じセッションかどうかを、画面の持つセッション ID と比べて判断できる。
@@ -38,22 +46,38 @@ type (
 	pingEvent struct{}
 )
 
-// handleEvents は、セッションが終わるまで応答を開いたままにし、終わり方を Server-Sent Events で伝える。
+// handleEvents は、セッションが終わるまでタブとつないだままにし、終わり方を伝える。
 // すでに終わっていれば、すぐに伝える。
+//
+// WebSocket を使うのは、ブラウザが同じホストへの HTTP/1.1 の接続を 6 本までしか開かないため。応答を
+// 開いたままにする方法では、タブを 6 つ開くと枠を使い切り、送信も画面の読み込みもできなくなる。
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	s.drain.tabConnected(r.URL.Query().Get("tab"))
-	w.Header().Set("Content-Type", "text/event-stream")
-	if err := writeEvent(w, "session", sessionEvent{ID: s.session.ID()}); err != nil {
+	defer s.drain.tabConnected(r.URL.Query().Get("tab"))()
+	// WebSocket には CORS の制限がない。ほかの Web サイトから読まれないよう、Accept が Origin を調べ、
+	// Host と違えば 403 を返す。
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
 		return
 	}
-	writeRemaining := func() error {
+	// 閉じる合図の返事は待たない。タブの接続が途絶えていても、すぐに終われるようにする。
+	defer conn.CloseNow()
+	// タブからは何も受け取らない。ctx は、接続が切れると終わる。
+	ctx := conn.CloseRead(context.Background())
+	send := func(name string, data any) error {
+		return wsjson.Write(ctx, conn, event{name, data})
+	}
+
+	if err := send("session", sessionEvent{ID: s.session.ID()}); err != nil {
+		return
+	}
+	sendRemaining := func() error {
 		remaining, limited := s.session.Remaining()
 		if !limited {
 			return nil
 		}
-		return writeEvent(w, "remaining", remainingEvent{Milliseconds: remaining.Milliseconds()})
+		return send("remaining", remainingEvent{Milliseconds: remaining.Milliseconds()})
 	}
-	if err := writeRemaining(); err != nil {
+	if err := sendRemaining(); err != nil {
 		return
 	}
 	remaining := time.NewTicker(remainingInterval)
@@ -64,30 +88,19 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		var err error
 		select {
 		case <-s.session.Done():
-			// 書いたらすぐに戻る。Stop は、この応答を書き終えるまで待つ。
+			// 送ったらすぐに戻る。Stop は、ここから戻るまで待つ。
 			o := s.session.Outcome()
-			writeEvent(w, "ended", endedEvent{Status: o.Status, Tab: o.Tab})
+			send("ended", endedEvent{Status: o.Status, Tab: o.Tab})
 			return
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-remaining.C:
-			err = writeRemaining()
+			err = sendRemaining()
 		case <-ping.C:
-			err = writeEvent(w, "ping", pingEvent{})
+			err = send("ping", pingEvent{})
 		}
 		if err != nil {
 			return
 		}
 	}
-}
-
-func writeEvent(w http.ResponseWriter, name string, data any) error {
-	b, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, b); err != nil {
-		return err
-	}
-	return http.NewResponseController(w).Flush()
 }

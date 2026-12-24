@@ -169,8 +169,8 @@ func (r *relay) copy(c *relayConn, from, to net.Conn, fromBrowser bool) {
 	for {
 		n, err := from.Read(buf)
 		r.mu.Lock()
-		if fromBrowser && n > 0 {
-			c.events = bytes.HasPrefix(buf[:n], []byte("GET /api/events"))
+		if fromBrowser && bytes.HasPrefix(buf[:n], []byte("GET /api/events")) {
+			c.events = true
 		}
 		drop := c.stalled || (c.mute && !fromBrowser)
 		if err != nil {

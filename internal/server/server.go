@@ -32,10 +32,6 @@ func Start(q questionnaire.Questionnaire, s *session.Session, port int) (*Server
 	}
 	srv := &Server{questionnaire: q, session: s, listener: listener, failed: make(chan error, 1), drain: newDrain()}
 	srv.http = &http.Server{Handler: srv.routes(), ConnState: srv.drain.track}
-	// 接続を使い回させない。スリープや ssh の切断の後は、ブラウザに残った接続がどれも途絶えていて、
-	// つなぎ直すたびに 1 本ずつ試すことになり、復帰が遅れる。また、使い回した接続が応答の前に切れると、
-	// ブラウザが送信を自動でやり直すことがある。
-	srv.http.SetKeepAlivesEnabled(false)
 	go func() {
 		if err := srv.http.Serve(listener); err != http.ErrServerClosed {
 			srv.failed <- err
@@ -52,7 +48,22 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 	mux.Handle("POST /api/submit", requireJSON(s.requireSession(s.handleSubmit)))
 	mux.Handle("POST /api/cancel", requireJSON(s.requireSession(s.handleCancel)))
-	return withHeaders(mux)
+	return withoutKeepAlive(withHeaders(mux))
+}
+
+// withoutKeepAlive は、接続を使い回させない。スリープや ssh の切断の後は、ブラウザに残った接続が
+// どれも途絶えていて、つなぎ直すたびに 1 本ずつ試すことになり、復帰が遅れる。また、使い回した接続が
+// 応答の前に切れると、ブラウザが送信を自動でやり直すことがある。
+//
+// http.Server の SetKeepAlivesEnabled は使わない。WebSocket に切り替える応答の Connection まで
+// close に書き換えてしまい、つながらなくなる。
+func withoutKeepAlive(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "" {
+			w.Header().Set("Connection", "close")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // URL は、ユーザーがブラウザで開く質問票の URL。
