@@ -42,7 +42,7 @@ func TestTimeoutCountsFromStart(t *testing.T) {
 	qry := start(t, command{Args: []string{"--timeout", limit.String(), "名前は？"}})
 	page := openPage(t, qry.url())
 	page.fill("名前は？", "書きかけ")
-	page.navigate(qry.url())
+	page.reload()
 	page.fill("名前は？", "書き直し")
 	lastInput := time.Now()
 
