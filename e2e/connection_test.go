@@ -309,3 +309,65 @@ func TestDisconnectionBannerFitsNarrowScreen(t *testing.T) {
 		t.Errorf("横にはみ出している: %d", width)
 	}
 }
+
+// 残り時間は、切れている間もブラウザの時計で減り、つなぎ直すと qry に合わせ直す。
+func TestRemainingTimeIsCorrectedAfterReconnecting(t *testing.T) {
+	t.Parallel()
+	qry := start(t, command{Args: []string{"--timeout", "25m", "名前は？"}})
+	relay := startRelay(t, qry.url())
+	page := openPage(t, "about:blank")
+	page.runBeforeLoad(`
+		const now = performance.now.bind(performance);
+		let skew = 0;
+		performance.now = () => now() + skew;
+		window.skipMinutes = (minutes) => { skew += minutes * 60000; };
+	`)
+	page.navigate(relay.url())
+	page.remaining()
+
+	for range 2 {
+		relay.cut()
+		page.waitText(reconnecting)
+		eval[bool](page, `(skipMinutes(10), true)`)
+		eventually(t, "切れている間も残り時間が減る", func() bool { return page.remaining().Text == "残り 15 分" })
+
+		relay.resume()
+		page.waitTextGone(reconnecting)
+		eventually(t, "qry の残り時間に戻る", func() bool { return page.remaining().Text == "残り 25 分" })
+	}
+}
+
+// 別の qry につながったタブでも、送信していない入力は離脱の確認で守り、新しい質問票には持ち込まない。
+func TestInputIsProtectedWhenAnotherQryIsDetected(t *testing.T) {
+	t.Parallel()
+	first, second := startQuestions(t, "名前は？"), startQuestions(t, "名前は？")
+	relay := startRelay(t, first.url())
+	// 閉じるのをやめた直後のタブは、Chrome で再読み込みが終わらないことがあるので、タブを分ける。
+	closing, reloading := openPage(t, relay.url()), openPage(t, relay.url())
+	for _, page := range []*page{closing, reloading} {
+		page.click("textbox", "名前は？")
+		page.typeText("書きかけ")
+	}
+
+	relay.cut()
+	for _, page := range []*page{closing, reloading} {
+		page.waitText(reconnecting)
+	}
+	relay.retarget(t, second.url())
+	relay.resume()
+
+	for _, page := range []*page{closing, reloading} {
+		page.waitText(endedUnknown)
+		if got := eval[string](page, `document.querySelector("textarea").value`); got != "書きかけ" {
+			t.Errorf("終わったタブに入力が残っていない: %q", got)
+		}
+	}
+	if !closing.confirmsLeaving() {
+		t.Error("入力が残っているのに、離脱の確認が出ない")
+	}
+	reloading.reload()
+	reloading.find("button", "送信")
+	if got := eval[string](reloading, `document.querySelector("textarea").value`); got != "" {
+		t.Errorf("前のセッションの入力が、別の質問票に現れた: %q", got)
+	}
+}

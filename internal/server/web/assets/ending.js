@@ -22,9 +22,10 @@ export function isAnswering() {
   return state === "answering" && isConnected();
 }
 
-/** セッションの終了と接続の状態を、画面に反映し続ける。 */
-export function watchSession() {
+/** セッションの終了と接続の状態を、画面に反映し続ける。残り時間は届くたびに onRemaining に渡す。 */
+export function watchSession({ onRemaining }) {
   connectEvents({
+    onRemaining,
     onConnected() {
       markConnected();
       enableEndingButtons(true);

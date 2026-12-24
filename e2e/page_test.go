@@ -59,6 +59,15 @@ func (p *page) navigate(url string) {
 	p.do(chromedp.Navigate(url))
 }
 
+// runBeforeLoad は、この後に開く画面で、画面のスクリプトより先に script を動かす。
+func (p *page) runBeforeLoad(script string) {
+	p.t.Helper()
+	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		_, err := chromedp.Call(ctx, cdppage.AddScriptToEvaluateOnNewDocument, cdppage.AddScriptToEvaluateOnNewDocumentParams{Source: script})
+		return chromedp.Void{}, err
+	})
+}
+
 // close は、ユーザーがタブを閉じたときと同じように、タブとその接続をなくす。
 func (p *page) close() {
 	p.t.Helper()

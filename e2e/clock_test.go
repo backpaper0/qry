@@ -1,13 +1,9 @@
 package e2e
 
 import (
-	"context"
 	"fmt"
 	"testing"
 	"time"
-
-	cdppage "github.com/chromedp/cdproto/page"
-	"github.com/chromedp/chromedp"
 )
 
 // clockScript は、setTimeout を advanceClock で早く進められるものに差し替える。進めなければ普段どおりに動く。
@@ -36,11 +32,7 @@ const clockScript = `(() => {
 func openPageWithClock(t *testing.T, url string) *page {
 	t.Helper()
 	p := openPage(t, "about:blank")
-	p.do(func(ctx context.Context, _ *chromedp.Target) (chromedp.Void, error) {
-		_, err := chromedp.Call(ctx, cdppage.AddScriptToEvaluateOnNewDocument,
-			cdppage.AddScriptToEvaluateOnNewDocumentParams{Source: clockScript})
-		return chromedp.Void{}, err
-	})
+	p.runBeforeLoad(clockScript)
 	p.navigate(url)
 	return p
 }

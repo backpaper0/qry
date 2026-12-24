@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/spf13/pflag"
 
@@ -21,6 +22,8 @@ type options struct {
 	port int
 	// noOpen なら、ブラウザを自動で開かない。
 	noOpen bool
+	// timeout は制限時間。0 なら無制限。
+	timeout time.Duration
 }
 
 // parseOptions は引数を解釈し、質問票を読み込む。返すエラーはすべて呼び出し元の誤り（終了コード 2）。
@@ -32,6 +35,7 @@ func parseOptions(args []string, stdin io.Reader) (options, error) {
 	version := flags.Bool("version", false, "")
 	port := flags.String("port", "", "")
 	noOpen := flags.Bool("no-open", false, "")
+	timeout := flags.String("timeout", "", "")
 	if err := flags.Parse(args); err != nil {
 		return options{}, describeFlagError(err)
 	}
@@ -60,7 +64,22 @@ func parseOptions(args []string, stdin io.Reader) (options, error) {
 	if err != nil {
 		return options{}, err
 	}
+	if flags.Changed("timeout") {
+		opts.timeout, err = parseTimeout(*timeout)
+	}
+	if err != nil {
+		return options{}, err
+	}
 	return opts, nil
+}
+
+// parseTimeout は、--timeout で指定された制限時間を解釈する。
+func parseTimeout(value string) (time.Duration, error) {
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout <= 0 {
+		return 0, fmt.Errorf("--timeout には 25m や 90s のように、0 より長い時間を指定してください: %q", value)
+	}
+	return timeout, nil
 }
 
 // parsePort は、source で指定されたポートの番号を解釈する。

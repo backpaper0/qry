@@ -3,6 +3,7 @@
 // サーバーが送るイベント（data は JSON）:
 //   session { id }          つながるたびに最初に届く。つながった先のセッション ID
 //   ping    {}              つながっている間、数秒おきに届く
+//   remaining { milliseconds } 残り時間。制限時間があるときだけ、session の直後と、その後も定期的に届く
 //   ended   { status, tab } セッションの終わり方と、終わらせたタブの ID。これが最後のイベントになる
 //
 // EventSource の自動の再接続には任せない。中継が HTTP のエラーを返すとやめてしまい、
@@ -25,6 +26,7 @@ let timer = null;
  * つなぐ。切れたら、disconnectEvents を呼ぶまで打ち切りなくつなぎ直す。
  *   onConnected()        同じセッションにつながった
  *   onLost()             切れた。つなぎ直しに失敗するたびにも呼ぶ
+ *   onRemaining(ミリ秒)  残り時間が届いた。つなぎ直した直後にも呼ぶ
  *   onReplaced()         別のセッションにつながった。以後はつなぎ直さない
  *   onEnded({status, tab}) セッションが終わった。以後はつなぎ直さない
  */
@@ -60,6 +62,9 @@ function connect() {
     handlers.onConnected();
   });
   source.addEventListener("ping", () => loseAfter(SILENCE_LIMIT));
+  source.addEventListener("remaining", (event) => {
+    handlers.onRemaining(JSON.parse(event.data).milliseconds);
+  });
   source.addEventListener("ended", (event) => {
     disconnectEvents();
     handlers.onEnded(JSON.parse(event.data));

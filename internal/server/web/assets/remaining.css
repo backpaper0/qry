@@ -1,0 +1,26 @@
+/* 下部のバーの残り時間。 */
+.remaining {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.remaining.warning {
+  color: var(--warn);
+  font-weight: 600;
+}
+/* スクリーンリーダーにだけ伝える文。 */
+.remaining-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* 狭い画面では、残り時間の分だけバーが 3 段になる。bar.css の値より広く空ける。 */
+@media (max-width: 540px) {
+  html:has(.remaining) {
+    scroll-padding-bottom: 210px;
+  }
+}
