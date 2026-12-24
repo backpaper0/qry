@@ -1,3 +1,11 @@
 [tools]
 go = "1.27"
 goreleaser = "2"
+
+[tasks.build]
+description = "qry のバイナリをリポジトリ直下にビルドする"
+run = "go build -o qry ."
+
+[tasks.test]
+description = "テストを実行する（Chrome が必要）"
+run = "go test ./..."
