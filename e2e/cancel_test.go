@@ -141,3 +141,19 @@ func TestOnlyFirstOfSubmitAndCancelTakesEffect(t *testing.T) {
 		t.Errorf("受け付けられなかったタブに完了と出ている:\n%s", text)
 	}
 }
+
+// バーにキャンセルボタンが加わっても、狭い画面で未回答の番号が押しつぶされない。
+func TestNarrowBarShowsAllUnansweredNumbers(t *testing.T) {
+	t.Parallel()
+	page := openPage(t, startQuestions(t, "質問A", "質問B", "質問C", "質問D", "質問E", "質問F").url())
+	page.setWidth(360)
+	page.find("button", "キャンセル")
+
+	hidden := eval[[]string](page, `[...document.querySelectorAll("button")].filter((button) => {
+		const { left, right, top, bottom } = button.getBoundingClientRect();
+		return [top + 1, bottom - 1].some((y) => !button.contains(document.elementFromPoint((left + right) / 2, y)));
+	}).filter((button) => button.closest("dialog") === null).map((button) => button.textContent)`)
+	if len(hidden) > 0 {
+		t.Errorf("隠れて押せないボタンがある: %q", hidden)
+	}
+}

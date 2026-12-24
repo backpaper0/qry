@@ -1,7 +1,7 @@
 {{- /* 単一選択と複数選択の入力欄。input の value は選択肢の位置（0 始まり）。 */ -}}
 {{$number := .Number}}{{$type := "checkbox"}}{{$role := "group"}}
 {{- if eq .Type "single"}}{{$type = "radio"}}{{$role = "radiogroup"}}{{end -}}
-<div class="choices" role="{{$role}}" aria-labelledby="question-{{$number}}-text">
+<div class="choices" role="{{$role}}" aria-labelledby="question-{{$number}}-text" aria-describedby="question-{{$number}}-reason">
 {{range $i, $option := .Options}}{{$id := printf "question-%d-option-%d" $number $i -}}
 <label class="choice">
 <input type="{{$type}}" name="question-{{$number}}" value="{{$i}}" autocomplete="off" aria-labelledby="{{$id}}-label" aria-describedby="{{$id}}-recommended {{$id}}-description">

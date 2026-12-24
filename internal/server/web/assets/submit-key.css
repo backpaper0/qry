@@ -1,0 +1,7 @@
+/* 送信ボタンに添える、キー操作の案内。 */
+.submit-key {
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}

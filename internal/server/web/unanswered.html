@@ -1,0 +1,5 @@
+{{- /* 未回答の質問の番号。最初はすべて未回答で、以後は unanswered.js が書き換える。 */ -}}
+<div class="unanswered" id="unanswered">
+<span>未回答</span>
+{{range .Questions}}{{if gt .Total 1}}<button type="button" aria-label="未回答の質問 {{.Number}} へ移動">{{.Number}}</button>
+{{end}}{{end}}</div>
