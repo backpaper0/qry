@@ -1,0 +1,26 @@
+/* 画面の上部に固定する帯。 */
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--warn);
+  background: var(--warn-bg);
+  padding: 12px 20px;
+}
+.banner:empty {
+  display: none;
+}
+.banner p {
+  max-width: 680px;
+  margin: 0 auto;
+}
+/* Tab キーで移動した先が、帯の下に隠れないようにする。 */
+html:has(.banner:not(:empty)) {
+  scroll-padding-top: 130px;
+}
+/* 狭い画面では、文が折り返して高くなる。 */
+@media (max-width: 540px) {
+  html:has(.banner:not(:empty)) {
+    scroll-padding-top: 230px;
+  }
+}

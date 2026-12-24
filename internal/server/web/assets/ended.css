@@ -1,0 +1,8 @@
+/* 終わったタブの質問票。下部のバーがなくなる分の余白を空ける。 */
+form.ended {
+  padding-bottom: 36px;
+}
+form.ended .choice,
+form.ended .choice-other {
+  cursor: auto;
+}

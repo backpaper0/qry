@@ -1,0 +1,11 @@
+{
+  "name": "qry",
+  "version": "0.1.0",
+  "description": "コーディングエージェントの質問票をブラウザに表示し、回答を受け取る qry の使い方を Claude Code に伝える",
+  "author": {
+    "name": "Uragami Taichi"
+  },
+  "homepage": "https://github.com/backpaper0/qry",
+  "repository": "https://github.com/backpaper0/qry",
+  "license": "MIT"
+}

@@ -1,0 +1,25 @@
+/* 画面の下部に固定するバー。 */
+html {
+  /* Tab キーで移動した先が、バーの下に隠れないようにする。 */
+  scroll-padding-bottom: 84px;
+}
+/* 狭い画面では、バーが 2 段になって高くなる。 */
+@media (max-width: 540px) {
+  html {
+    scroll-padding-bottom: 170px;
+  }
+}
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  /* 強調した質問の枠が両脇からはみ出して見えないよう、main の余白まで広げる。 */
+  margin: 10px -20px 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding: 12px 20px;
+}

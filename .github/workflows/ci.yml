@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # ツールの版は mise.toml で決める。goreleaser はここでは使わない。
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: go
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          echo "$unformatted"
+          test -z "$unformatted"
+      - run: go vet ./...
+      - name: macOS 向けのビルド
+        run: GOOS=darwin go build -o /dev/null .
+      # Chrome はランナーに入っているものを使う。見つからなければテストは失敗する。
+      - run: go test ./...
+      # -race では qry 自身も -race でビルドされる。
+      - run: go test -race ./...

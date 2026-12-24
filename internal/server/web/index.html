@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{if .Title}}{{.Title}} - qry{{else}}qry の質問票{{end}}</title>
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/intro.css">
+<link rel="stylesheet" href="/assets/question.css">
+<link rel="stylesheet" href="/assets/markdown.css">
+<link rel="stylesheet" href="/assets/choice.css">
+<link rel="stylesheet" href="/assets/bar.css">
+<link rel="stylesheet" href="/assets/unanswered.css">
+<link rel="stylesheet" href="/assets/remaining.css">
+<link rel="stylesheet" href="/assets/submit-key.css">
+<link rel="stylesheet" href="/assets/cancel.css">
+<link rel="stylesheet" href="/assets/completion.css">
+<link rel="stylesheet" href="/assets/banner.css">
+<link rel="stylesheet" href="/assets/ended.css">
+<script type="module" src="/assets/main.js"></script>
+</head>
+<body>
+{{template "banner.html"}}
+<main>
+{{template "intro.html" .}}
+<form id="questionnaire" data-session-id="{{.SessionID}}" data-tab-id="{{.TabID}}" novalidate>
+{{range .Questions}}{{template "question.html" .}}{{end}}
+{{template "bar.html" .}}
+</form>
+{{template "cancel-dialog.html" .}}
+</main>
+</body>
+</html>

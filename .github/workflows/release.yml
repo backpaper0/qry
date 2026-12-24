@@ -1,0 +1,25 @@
+name: Release
+
+on:
+  push:
+    # 正式な版のタグだけを公開する。それ以外のタグでビルドすると qry dev になる。
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # goreleaser の変更履歴と、Go が埋め込む版のために、履歴とタグをすべて取る。
+          fetch-depth: 0
+      - name: プラグインの版がタグと一致することを確かめる
+        run: scripts/check-plugin-version.sh "$GITHUB_REF_NAME"
+      # ツールの版は mise.toml で決める。
+      - uses: jdx/mise-action@v5
+      - run: goreleaser release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

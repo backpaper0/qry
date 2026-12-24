@@ -1,0 +1,29 @@
+/* キャンセルボタンと、その確認。 */
+button.cancel {
+  border-color: transparent;
+  background: none;
+  padding: 8px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cancel-dialog {
+  max-width: min(440px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 20px;
+  color: var(--fg);
+}
+.cancel-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+.cancel-dialog p {
+  margin: 0 0 16px;
+}
+.cancel-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
