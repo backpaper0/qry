@@ -118,9 +118,9 @@ func TestOnlyFirstOfSubmitAndCancelTakesEffect(t *testing.T) {
 	pressAt(cancelling, "キャンセル")
 
 	got := qry.wait()
-	winner, loser, message := submitting, cancelling, "送信しました。"
+	winner, loser, message, reason := submitting, cancelling, "送信しました。", endedBySubmit
 	if got.ExitCode == 3 {
-		winner, loser, message = cancelling, submitting, "キャンセルしました。"
+		winner, loser, message, reason = cancelling, submitting, "キャンセルしました。", endedByCancel
 		assertCancelled(t, got)
 	} else {
 		assertSubmitted(t, got, `{
@@ -137,9 +137,7 @@ func TestOnlyFirstOfSubmitAndCancelTakesEffect(t *testing.T) {
 `)
 	}
 	winner.waitText(message)
-	if text := loser.text(); strings.Contains(text, "しました。") {
-		t.Errorf("受け付けられなかったタブに完了と出ている:\n%s", text)
-	}
+	loser.waitText(reason)
 }
 
 // バーにキャンセルボタンが加わっても、狭い画面で未回答の番号が押しつぶされない。

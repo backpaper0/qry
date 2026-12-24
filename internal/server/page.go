@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"crypto/rand"
 	"embed"
 	"html/template"
 	"io/fs"
@@ -22,6 +23,10 @@ var (
 
 // pageView は index.html に渡す値。
 type pageView struct {
+	// SessionID は、画面がどのセッションのものかを表す。
+	SessionID string
+	// TabID は画面を渡すたびに変わる。/api/events につないだタブを見分ける。
+	TabID string
 	// Title と Description は、呼び出し元が省略していれば空。
 	Title       string
 	Description string
@@ -35,12 +40,18 @@ type questionView struct {
 }
 
 func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
+	view := newPageView(s.questionnaire)
+	view.SessionID = s.session.ID()
+	view.TabID = rand.Text()
 	var buf bytes.Buffer
-	if err := pages.ExecuteTemplate(&buf, "index.html", newPageView(s.questionnaire)); err != nil {
+	if err := pages.ExecuteTemplate(&buf, "index.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if r.Method != http.MethodHead {
+		s.drain.tabLoading(view.TabID)
+	}
 	w.Write(buf.Bytes())
 }
 

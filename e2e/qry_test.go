@@ -154,6 +154,14 @@ func (p *process) wait() result {
 	}
 }
 
+// signal は、qry を外から止めるときのシグナルを送る。
+func (p *process) signal(sig os.Signal) {
+	p.t.Helper()
+	if err := p.cmd.Process.Signal(sig); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
 func (p *process) eventually(what string, ok func() bool) {
 	p.t.Helper()
 	eventually(p.t, what, func() bool {

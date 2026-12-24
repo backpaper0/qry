@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"syscall"
 
 	"github.com/spf13/pflag"
@@ -21,12 +23,20 @@ const (
 	exitRuntimeError = 1
 	exitUsageError   = 2
 	exitCancelled    = 3
+	// 中断では、シェルの慣習に合わせてシグナルの番号を足した値（SIGINT は 130、SIGTERM は 143）にする。
+	exitInterruptedBase = 128
 )
 
 // exitCodes は、結果の JSON を出す終わり方ごとの終了コード。
 var exitCodes = map[session.Status]int{
 	session.Submitted: exitSubmitted,
 	session.Cancelled: exitCancelled,
+}
+
+// interruptions は、中断として扱うシグナルと、メッセージに出す名前。
+var interruptions = map[syscall.Signal]string{
+	syscall.SIGINT:  "SIGINT",
+	syscall.SIGTERM: "SIGTERM",
 }
 
 // openFailedText は、ブラウザを開けなかったときの案内。引数はポートの番号。
@@ -56,6 +66,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "エラー: %v\n", err)
 		return exitRuntimeError
 	}
+	if outcome.Status == session.Interrupted {
+		fmt.Fprintf(stderr, "中断されました（%s）。回答は送信されていません。\n", interruptions[outcome.Signal])
+		return exitInterruptedBase + int(outcome.Signal)
+	}
 	if err := result.Write(stdout, outcome); err != nil {
 		fmt.Fprintf(stderr, "エラー: 結果を出力できません: %v\n", err)
 		return exitRuntimeError
@@ -65,6 +79,12 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 // runSession は、質問票をブラウザに出し、セッションが終わるまで待つ。
 func runSession(opts options, stderr io.Writer) (session.Outcome, error) {
+	// 受け取るのはやめない。終わった後に届いたシグナルで、結果を出す前に止まらないようにするため。
+	signals := make(chan os.Signal, 1)
+	for sig := range interruptions {
+		signal.Notify(signals, sig)
+	}
+
 	sess := session.New()
 	srv, err := server.Start(opts.questionnaire, sess, opts.port)
 	if errors.Is(err, syscall.EADDRINUSE) && opts.port != 0 {
@@ -85,6 +105,9 @@ func runSession(opts options, stderr io.Writer) (session.Outcome, error) {
 		select {
 		case <-sess.Done():
 			return sess.Outcome(), nil
+		case sig := <-signals:
+			// 先に別の終わり方を受け付けていれば、そちらが有効になる。
+			sess.Finish(session.Outcome{Status: session.Interrupted, Signal: sig.(syscall.Signal)})
 		case err := <-srv.Failed():
 			return session.Outcome{}, fmt.Errorf("サーバーが止まりました: %w", err)
 		case err := <-opened:

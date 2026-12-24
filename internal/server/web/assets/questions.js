@@ -33,6 +33,20 @@ export function hasInput(form) {
     [...section.querySelectorAll('textarea, input[type="text"]')].some((field) => field.value !== ""));
 }
 
+/** すべての入力欄を変更できなくする。文章は選択とコピーができるように、無効にはしない。 */
+export function makeReadOnly(form) {
+  for (const section of questionSections(form)) {
+    for (const field of section.querySelectorAll("textarea, input")) {
+      if (field.matches('[type="radio"], [type="checkbox"]')) {
+        // readonly の効かない種類なので、無効にする。
+        field.disabled = true;
+      } else {
+        field.readOnly = true;
+      }
+    }
+  }
+}
+
 /** 未回答の質問に、何をすればよいかを返す。 */
 export function unansweredReason(section) {
   if (isText(section)) {

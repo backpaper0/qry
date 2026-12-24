@@ -14,12 +14,15 @@
 <link rel="stylesheet" href="/assets/submit-key.css">
 <link rel="stylesheet" href="/assets/cancel.css">
 <link rel="stylesheet" href="/assets/completion.css">
+<link rel="stylesheet" href="/assets/banner.css">
+<link rel="stylesheet" href="/assets/ended.css">
 <script type="module" src="/assets/main.js"></script>
 </head>
 <body>
+{{template "banner.html"}}
 <main>
 {{template "intro.html" .}}
-<form id="questionnaire" novalidate>
+<form id="questionnaire" data-session-id="{{.SessionID}}" data-tab-id="{{.TabID}}" novalidate>
 {{range .Questions}}{{template "question.html" .}}{{end}}
 {{template "bar.html" .}}
 </form>

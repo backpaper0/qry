@@ -10,7 +10,9 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/dom"
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/input"
+	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
@@ -22,6 +24,8 @@ import (
 type page struct {
 	t   *testing.T
 	ctx context.Context
+	// cancel は、タブを閉じる。
+	cancel context.CancelFunc
 	// scope は、要素を探す範囲。0 なら画面全体。
 	scope cdp.BackendNodeID
 }
@@ -31,7 +35,7 @@ func openPage(t *testing.T, url string) *page {
 	t.Helper()
 	tab, cancel := chromedp.NewContext(browserContext, chromedp.WithNewBrowserContext())
 	t.Cleanup(cancel)
-	p := &page{t: t, ctx: tab}
+	p := &page{t: t, ctx: tab, cancel: cancel}
 	// 最初の Do に期限付きの context を渡すと、期限とともにタブが閉じる。
 	if err := chromedp.Do(tab); err != nil {
 		t.Fatalf("タブを開けません: %v", err)
@@ -51,6 +55,39 @@ func openPage(t *testing.T, url string) *page {
 func (p *page) navigate(url string) {
 	p.t.Helper()
 	p.do(chromedp.Navigate(url))
+}
+
+// close は、ユーザーがタブを閉じたときと同じように、タブとその接続をなくす。
+func (p *page) close() {
+	p.t.Helper()
+	p.cancel()
+}
+
+// holdRequest は url を開き、pattern に合うリクエストが送られる直前で止めて返る。
+// 返した関数を呼ぶと、止めたリクエストを送る。
+func (p *page) holdRequest(pattern, url string) (resume func()) {
+	p.t.Helper()
+	var held fetch.EventRequestPaused
+	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		params := fetch.EnableParams{Patterns: []*fetch.RequestPattern{{URLPattern: pattern}}}
+		if _, err := chromedp.Call(ctx, fetch.Enable, params); err != nil {
+			return chromedp.Void{}, err
+		}
+		var err error
+		held, err = chromedp.WaitEvent(fetch.RequestPaused, nil, func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+			// Navigate は読み込みの完了を待つので、止めている間は使えない。
+			_, err := chromedp.Call(ctx, cdppage.Navigate, cdppage.NavigateParams{URL: url})
+			return chromedp.Void{}, err
+		})(ctx, t)
+		return chromedp.Void{}, err
+	})
+	return func() {
+		p.t.Helper()
+		p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+			_, err := chromedp.Call(ctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: held.RequestID})
+			return chromedp.Void{}, err
+		})
+	}
 }
 
 // fill は、ラベルが label の入力欄に、フォーカスしてから text を入力する。

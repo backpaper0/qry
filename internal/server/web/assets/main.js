@@ -1,6 +1,7 @@
 // 画面の各部品をつなぐ。処理は部品ごとのファイルに書く。
 import { setUpCancel } from "./cancel.js";
-import { submitAnswers } from "./ending.js";
+import { isAnswering, sessionEnded, submitAnswers } from "./ending.js";
+import { connectEvents } from "./events.js";
 import { readInputs, selectOtherOnInput } from "./questions.js";
 import { enableSubmitKey } from "./submit-key.js";
 import { trackUnanswered } from "./unanswered.js";
@@ -11,10 +12,12 @@ selectOtherOnInput(form);
 const checkAnswered = trackUnanswered(form);
 enableSubmitKey(form);
 setUpCancel(form);
+connectEvents({ onEnded: sessionEnded });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!checkAnswered()) {
+  // 終わったタブでも、「その他」の欄で Enter を押すと submit が起きる。
+  if (!isAnswering() || !checkAnswered()) {
     return;
   }
   await submitAnswers(readInputs(form));
