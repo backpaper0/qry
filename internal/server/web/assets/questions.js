@@ -33,16 +33,43 @@ export function hasInput(form) {
     [...section.querySelectorAll('textarea, input[type="text"]')].some((field) => field.value !== ""));
 }
 
+/**
+ * 入力の途中の状態を、restoreDraft で戻せる形で返す。
+ * readInputs と違い、選んでいない「その他」の内容も含む。
+ */
+export function readDraft(form) {
+  return inputFields(form).map((field) => isChoice(field) ? field.checked : field.value);
+}
+
+/** 同じ質問票で readDraft が返した状態に戻す。input イベントは起きない。 */
+export function restoreDraft(form, draft) {
+  inputFields(form).forEach((field, i) => {
+    if (isChoice(field)) {
+      field.checked = draft[i];
+    } else {
+      field.value = draft[i];
+    }
+  });
+}
+
+/** すべての質問の入力欄を、画面の順に返す。 */
+function inputFields(form) {
+  return questionSections(form).flatMap((section) => [...section.querySelectorAll("textarea, input")]);
+}
+
+/** 文章の欄ではなく、選択肢か。 */
+function isChoice(field) {
+  return field.matches('[type="radio"], [type="checkbox"]');
+}
+
 /** すべての入力欄を変更できなくする。文章は選択とコピーができるように、無効にはしない。 */
 export function makeReadOnly(form) {
-  for (const section of questionSections(form)) {
-    for (const field of section.querySelectorAll("textarea, input")) {
-      if (field.matches('[type="radio"], [type="checkbox"]')) {
-        // readonly の効かない種類なので、無効にする。
-        field.disabled = true;
-      } else {
-        field.readOnly = true;
-      }
+  for (const field of inputFields(form)) {
+    if (isChoice(field)) {
+      // readonly の効かない種類なので、無効にする。
+      field.disabled = true;
+    } else {
+      field.readOnly = true;
     }
   }
 }
