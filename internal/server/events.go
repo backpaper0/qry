@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/backpaper0/qry/internal/session"
 )
@@ -18,8 +19,16 @@ type (
 	// endedEvent（ended）は、セッションが終わると送る。これが最後のイベントになる。
 	endedEvent struct {
 		Status session.Status `json:"status"`
+		// Tab は、終わらせたタブの ID。タブの操作で終わったのでなければ空。
+		Tab string `json:"tab"`
 	}
+	// pingEvent（ping）は、pingInterval ごとに送る。
+	pingEvent struct{}
 )
+
+// pingInterval は、つながっていることを伝える間隔。スリープや ssh の切断の後は、ブラウザでは
+// エラーが起きないまま何も届かなくなる。画面は、しばらく届かなければ切れたとみなす（events.js の SILENCE_LIMIT）。
+const pingInterval = 3 * time.Second
 
 // handleEvents は、セッションが終わるまで応答を開いたままにし、終わり方を Server-Sent Events で伝える。
 // すでに終わっていれば、すぐに伝える。
@@ -29,11 +38,22 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if err := writeEvent(w, "session", sessionEvent{ID: s.session.ID()}); err != nil {
 		return
 	}
-	select {
-	case <-s.session.Done():
-		// 書いたらすぐに戻る。Stop は、この応答を書き終えるまで待つ。
-		writeEvent(w, "ended", endedEvent{Status: s.session.Outcome().Status})
-	case <-r.Context().Done():
+	ping := time.NewTicker(pingInterval)
+	defer ping.Stop()
+	for {
+		select {
+		case <-s.session.Done():
+			// 書いたらすぐに戻る。Stop は、この応答を書き終えるまで待つ。
+			o := s.session.Outcome()
+			writeEvent(w, "ended", endedEvent{Status: o.Status, Tab: o.Tab})
+			return
+		case <-ping.C:
+			if err := writeEvent(w, "ping", pingEvent{}); err != nil {
+				return
+			}
+		case <-r.Context().Done():
+			return
+		}
 	}
 }
 

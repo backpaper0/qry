@@ -23,5 +23,5 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s.finish(w, session.Outcome{Status: session.Submitted, Answers: answers})
+	s.finish(w, r, session.Outcome{Status: session.Submitted, Answers: answers})
 }

@@ -1,63 +1,113 @@
 // セッションの終わりと、このタブの状態。自分のタブの操作（送信とキャンセル）で終える処理もここに集める。
 import { cancel, submit } from "./api.js";
 import { showCancelled, showSubmitted } from "./completion.js";
+import { isConnected, markConnected, markLost, setUnconfirmed, stopWaiting } from "./connection.js";
+import { enableEndingButtons, lockControls, unlockControls } from "./controls.js";
 import { showEnded } from "./ended.js";
-import { disconnectEvents } from "./events.js";
+import { connectEvents, disconnectEvents, reconnectEvents } from "./events.js";
+import { tabId } from "./tab.js";
 
 /**
- * このタブの状態。
+ * このタブの状態。つながっているかどうかは、これとは別に connection.js が持つ。
  *   answering   回答中
  *   requesting  送信かキャンセルの応答を待っている
  *   completed   自分のタブの送信かキャンセルで終わった
  *   ended       それ以外の理由で終わった
  */
 let state = "answering";
-// サーバーから届いた終わり方。届くまでは null。
-let endedStatus = null;
 
-/** 送信やキャンセルができる状態か。 */
+/** 送信やキャンセルができる状態か。接続が切れている間はできない。 */
 export function isAnswering() {
-  return state === "answering";
+  return state === "answering" && isConnected();
+}
+
+/** セッションの終了と接続の状態を、画面に反映し続ける。 */
+export function watchSession() {
+  connectEvents({
+    onConnected() {
+      markConnected();
+      enableEndingButtons(true);
+    },
+    onLost: connectionLost,
+    onReplaced: () => endByOthers("replaced"),
+    onEnded({ status, tab }) {
+      // 自分の操作で終わったときも、応答より先に届いたり、応答だけが失われたりする。
+      if (tab === tabId) {
+        complete(status);
+      } else {
+        endByOthers(status);
+      }
+    },
+  });
 }
 
 /** 回答を送信し、受け付けられたら完了の画面に切り替える。 */
 export function submitAnswers(inputs) {
-  return end(() => submit(inputs), showSubmitted);
+  return end("submitted", () => submit(inputs), "送信できたか確認できませんでした。");
 }
 
 /** セッションをキャンセルし、受け付けられたら完了の画面に切り替える。 */
 export function cancelSession() {
-  return end(cancel, showCancelled);
+  return end("cancelled", cancel, "キャンセルできたか確認できませんでした。");
 }
 
-/** セッションが終わったと知らされたときに呼ぶ。 */
-export function sessionEnded(status) {
-  endedStatus = status;
-  // 自分の送信やキャンセルで終わったときも、応答より先に届くことがある。応答を見てから決める。
-  if (state === "answering") {
-    state = "ended";
-    showEnded(status);
-  }
-}
-
-async function end(request, showCompletion) {
+async function end(status, request, unconfirmedMessage) {
   if (!isAnswering()) {
     return;
   }
   state = "requesting";
-  let accepted = false;
-  try {
-    accepted = await request();
-  } finally {
-    if (accepted) {
-      state = "completed";
-      disconnectEvents();
-      showCompletion();
-    } else {
-      state = "answering";
-      if (endedStatus !== null) {
-        sessionEnded(endedStatus);
-      }
-    }
+  setUnconfirmed(null);
+  lockControls({ submitting: status === "submitted" });
+
+  const result = await request();
+  // 応答を待つ間に、終わったと知らされていることがある。
+  if (state !== "requesting") {
+    return;
   }
+  if (result === "accepted") {
+    complete(status);
+    return;
+  }
+  if (result === "replaced") {
+    endByOthers("replaced");
+    return;
+  }
+  state = "answering";
+  unlockControls();
+  enableEndingButtons(isConnected());
+  // ended なら、終わり方が /api/events で届くのを待つ。
+  if (result === "unconfirmed") {
+    // 自動では再送しない。つながった先が同じセッションと分かれば、もう一度操作できる。
+    connectionLost();
+    setUnconfirmed(unconfirmedMessage);
+    reconnectEvents();
+  }
+}
+
+function connectionLost() {
+  markLost();
+  enableEndingButtons(false);
+}
+
+/** 自分のタブの操作で終わった。 */
+function complete(status) {
+  finish("completed");
+  if (status === "submitted") {
+    showSubmitted();
+  } else {
+    showCancelled();
+  }
+}
+
+/** 自分のタブの操作以外で終わった。 */
+function endByOthers(status) {
+  finish("ended");
+  showEnded(status);
+}
+
+function finish(finalState) {
+  state = finalState;
+  disconnectEvents();
+  stopWaiting();
+  unlockControls();
 }

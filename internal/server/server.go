@@ -32,6 +32,10 @@ func Start(q questionnaire.Questionnaire, s *session.Session, port int) (*Server
 	}
 	srv := &Server{questionnaire: q, session: s, listener: listener, failed: make(chan error, 1), drain: newDrain()}
 	srv.http = &http.Server{Handler: srv.routes(), ConnState: srv.drain.track}
+	// 接続を使い回させない。スリープや ssh の切断の後は、ブラウザに残った接続がどれも途絶えていて、
+	// つなぎ直すたびに 1 本ずつ試すことになり、復帰が遅れる。また、使い回した接続が応答の前に切れると、
+	// ブラウザが送信を自動でやり直すことがある。
+	srv.http.SetKeepAlivesEnabled(false)
 	go func() {
 		if err := srv.http.Serve(listener); err != http.ErrServerClosed {
 			srv.failed <- err
@@ -46,8 +50,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handlePage)
 	mux.Handle("GET /assets/", assets)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
-	mux.Handle("POST /api/submit", requireJSON(s.handleSubmit))
-	mux.Handle("POST /api/cancel", requireJSON(s.handleCancel))
+	mux.Handle("POST /api/submit", requireJSON(s.requireSession(s.handleSubmit)))
+	mux.Handle("POST /api/cancel", requireJSON(s.requireSession(s.handleCancel)))
 	return withHeaders(mux)
 }
 

@@ -25,6 +25,8 @@ type Outcome struct {
 	Status Status
 	// Answers は Submitted のときだけ入る。
 	Answers []questionnaire.Answer
+	// Tab は、終わらせたタブの ID。ユーザーの操作で終わったとき（Submitted と Cancelled）だけ入る。
+	Tab string
 	// Signal は Interrupted のときだけ入る。
 	Signal syscall.Signal
 }

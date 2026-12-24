@@ -32,3 +32,15 @@ func requireJSON(next http.HandlerFunc) http.Handler {
 		next(w, r)
 	})
 }
+
+// requireSession は、別のセッションの画面からの操作を断る。同じポートで qry を起動し直すと、
+// 前の画面が気づかないまま、別の質問票への回答として送ってくることがある。
+func (s *Server) requireSession(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("session") != s.session.ID() {
+			http.Error(w, "この画面のセッションは終了しています", http.StatusGone)
+			return
+		}
+		next(w, r)
+	}
+}

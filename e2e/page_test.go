@@ -189,6 +189,51 @@ func (p *page) has(role, name string) bool {
 	return len(p.query(role, name)) > 0
 }
 
+// disabled は、役割とラベルが一致する要素が操作できない状態かを返す。
+func (p *page) disabled(role, name string) bool {
+	p.t.Helper()
+	node := p.find(role, name)
+	var disabled bool
+	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		res, err := chromedp.Call(ctx, accessibility.GetPartialAXTree, accessibility.GetPartialAXTreeParams{BackendNodeID: node})
+		if err != nil {
+			return chromedp.Void{}, err
+		}
+		for _, n := range res.Nodes {
+			for _, property := range n.Properties {
+				if n.BackendDOMNodeID == node && property.Name == accessibility.PropertyNameDisabled {
+					disabled = string(property.Value.Value) == "true"
+				}
+			}
+		}
+		return chromedp.Void{}, nil
+	})
+	return disabled
+}
+
+// failResponse は、pattern に合う次のリクエストをサーバーに届けたうえで、応答を通信エラーに変える。
+func (p *page) failResponse(pattern string) {
+	p.t.Helper()
+	enabled := make(chan struct{})
+	go chromedp.Do(p.ctx, func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		held, err := chromedp.WaitEvent(fetch.RequestPaused, nil, func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+			defer close(enabled)
+			_, err := chromedp.Call(ctx, fetch.Enable, fetch.EnableParams{Patterns: []*fetch.RequestPattern{
+				{URLPattern: pattern, RequestStage: fetch.RequestStageResponse},
+			}})
+			return chromedp.Void{}, err
+		})(ctx, t)
+		if err != nil {
+			return chromedp.Void{}, err
+		}
+		_, err = chromedp.Call(ctx, fetch.FailRequest, fetch.FailRequestParams{
+			RequestID: held.RequestID, ErrorReason: "ConnectionReset",
+		})
+		return chromedp.Void{}, err
+	})
+	<-enabled
+}
+
 func (p *page) query(role, name string) []cdp.BackendNodeID {
 	p.t.Helper()
 	ctx, cancel := context.WithTimeout(p.ctx, waitLimit)

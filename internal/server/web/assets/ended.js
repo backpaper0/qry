@@ -10,6 +10,8 @@ const REASONS = {
   submitted: { text: "別のタブで送信済みです。" },
   cancelled: { text: "別のタブでキャンセルされました。" },
   interrupted: { text: "qry が中断されたため、回答は送信されていません。", copyable: true },
+  // 接続が切れている間に終わり、同じポートで別の qry が動いている。
+  replaced: { text: "終了の理由は確認できませんでした。" },
 };
 
 /** 終わったタブの表示にする。元には戻せない。 */

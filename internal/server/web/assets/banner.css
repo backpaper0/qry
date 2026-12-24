@@ -18,3 +18,9 @@
 html:has(.banner:not(:empty)) {
   scroll-padding-top: 130px;
 }
+/* 狭い画面では、文が折り返して高くなる。 */
+@media (max-width: 540px) {
+  html:has(.banner:not(:empty)) {
+    scroll-padding-top: 230px;
+  }
+}
