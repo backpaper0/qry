@@ -24,9 +24,9 @@ type Server struct {
 	active        activeConns
 }
 
-// Start は、127.0.0.1 の空いているポートで待ち受けを始める。
-func Start(q questionnaire.Questionnaire, s *session.Session) (*Server, error) {
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+// Start は、127.0.0.1 の port で待ち受けを始める。port が 0 なら空いているポートを使う。
+func Start(q questionnaire.Questionnaire, s *session.Session, port int) (*Server, error) {
+	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +52,11 @@ func (s *Server) routes() http.Handler {
 // URL は、ユーザーがブラウザで開く質問票の URL。
 func (s *Server) URL() string {
 	return fmt.Sprintf("http://%s/", s.listener.Addr())
+}
+
+// Port は、待ち受けているポートの番号。
+func (s *Server) Port() int {
+	return s.listener.Addr().(*net.TCPAddr).Port
 }
 
 // Failed は、待ち受けを続けられなくなったときに理由を受け取るチャネルを返す。

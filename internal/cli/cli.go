@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"syscall"
 
 	"github.com/spf13/pflag"
 
 	"github.com/backpaper0/qry/internal/browser"
-	"github.com/backpaper0/qry/internal/questionnaire"
 	"github.com/backpaper0/qry/internal/result"
 	"github.com/backpaper0/qry/internal/server"
 	"github.com/backpaper0/qry/internal/session"
@@ -22,6 +22,13 @@ const (
 	exitUsageError   = 2
 )
 
+// openFailedText は、ブラウザを開けなかったときの案内。引数はポートの番号。
+const openFailedText = `ブラウザを開けませんでした。上の URL をブラウザで開いてください。
+qry がリモートで動いている場合は、手元のマシンでポートを転送してから開いてください:
+  ssh -L %[1]d:127.0.0.1:%[1]d <接続先>
+ポートを固定するには --port または環境変数 QRY_PORT を指定します。
+`
+
 // Run は qry を実行し、終了コードを返す。
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	opts, err := parseOptions(args, stdin)
@@ -33,7 +40,11 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "エラー: %v\n使い方は qry --help で確かめられます。\n", err)
 		return exitUsageError
 	}
-	outcome, err := runSession(opts.questionnaire, stderr)
+	if opts.version {
+		fmt.Fprintln(stdout, versionText())
+		return 0
+	}
+	outcome, err := runSession(opts, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "エラー: %v\n", err)
 		return exitRuntimeError
@@ -46,21 +57,34 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 // runSession は、質問票をブラウザに出し、セッションが終わるまで待つ。
-func runSession(q questionnaire.Questionnaire, stderr io.Writer) (session.Outcome, error) {
+func runSession(opts options, stderr io.Writer) (session.Outcome, error) {
 	sess := session.New()
-	srv, err := server.Start(q, sess)
+	srv, err := server.Start(opts.questionnaire, sess, opts.port)
+	if errors.Is(err, syscall.EADDRINUSE) && opts.port != 0 {
+		return session.Outcome{}, fmt.Errorf("ポート %d は使用中です。別の qry が回答待ちの可能性があります", opts.port)
+	}
 	if err != nil {
 		return session.Outcome{}, fmt.Errorf("サーバーを起動できません: %w", err)
 	}
 	defer srv.Stop()
 
 	fmt.Fprintf(stderr, "質問票: %s\n", srv.URL())
-	go browser.Open(srv.URL())
+	opened := make(chan error, 1)
+	if !opts.noOpen {
+		go func() { opened <- browser.Open(srv.URL()) }()
+	}
 
-	select {
-	case <-sess.Done():
-		return sess.Outcome(), nil
-	case err := <-srv.Failed():
-		return session.Outcome{}, fmt.Errorf("サーバーが止まりました: %w", err)
+	for {
+		select {
+		case <-sess.Done():
+			return sess.Outcome(), nil
+		case err := <-srv.Failed():
+			return session.Outcome{}, fmt.Errorf("サーバーが止まりました: %w", err)
+		case err := <-opened:
+			// 手元で開けばよいので、開けなくても待ち続ける。
+			if err != nil {
+				fmt.Fprintf(stderr, openFailedText, srv.Port())
+			}
+		}
 	}
 }

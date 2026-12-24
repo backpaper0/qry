@@ -46,6 +46,19 @@ func TestQuestionnaireFromFile(t *testing.T) {
 	}
 }
 
+func TestFileCanBeCombinedWithOtherOptions(t *testing.T) {
+	t.Parallel()
+	port := freePort(t)
+	qry := start(t, command{
+		Args:  []string{"-f", "-", "--port", port},
+		Stdin: `{"questions": [{"type": "text", "question": "名前は？"}]}`,
+	})
+
+	if got, want := qry.url(), "http://127.0.0.1:"+port+"/"; got != want {
+		t.Errorf("URL = %q, want %q", got, want)
+	}
+}
+
 func TestMixedQuestionTypes(t *testing.T) {
 	t.Parallel()
 	qry := startJSON(t, `{"questions": [
