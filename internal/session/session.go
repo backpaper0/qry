@@ -10,7 +10,10 @@ import (
 // Status はセッションの終わり方。値は結果の JSON の status と同じ。
 type Status string
 
-const Submitted Status = "submitted"
+const (
+	Submitted Status = "submitted"
+	Cancelled Status = "cancelled"
+)
 
 // Outcome は、セッションがどう終わったか。
 type Outcome struct {

@@ -70,7 +70,15 @@ func (p *page) click(role, name string) {
 	p.t.Helper()
 	node := p.find(role, name)
 	p.do(func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
-		if _, err := chromedp.Call(ctx, dom.ScrollIntoViewIfNeeded, dom.ScrollIntoViewIfNeededParams{BackendNodeID: node}); err != nil {
+		// 端に見えているだけの要素は下部に固定したバーに隠れていることがあるので、中央まで動かす。
+		resolved, err := chromedp.Call(ctx, dom.ResolveNode, dom.ResolveNodeParams{BackendNodeID: node})
+		if err != nil {
+			return chromedp.Void{}, err
+		}
+		if _, err := chromedp.Call(ctx, runtime.CallFunctionOn, runtime.CallFunctionOnParams{
+			ObjectID:            resolved.Object.ObjectID,
+			FunctionDeclaration: `function () { this.scrollIntoView({ block: "center", behavior: "instant" }); }`,
+		}); err != nil {
 			return chromedp.Void{}, err
 		}
 		res, err := chromedp.Call(ctx, dom.GetContentQuads, dom.GetContentQuadsParams{BackendNodeID: node})

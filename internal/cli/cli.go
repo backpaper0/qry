@@ -20,7 +20,14 @@ const (
 	exitSubmitted    = 0
 	exitRuntimeError = 1
 	exitUsageError   = 2
+	exitCancelled    = 3
 )
+
+// exitCodes は、結果の JSON を出す終わり方ごとの終了コード。
+var exitCodes = map[session.Status]int{
+	session.Submitted: exitSubmitted,
+	session.Cancelled: exitCancelled,
+}
 
 // openFailedText は、ブラウザを開けなかったときの案内。引数はポートの番号。
 const openFailedText = `ブラウザを開けませんでした。上の URL をブラウザで開いてください。
@@ -53,7 +60,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "エラー: 結果を出力できません: %v\n", err)
 		return exitRuntimeError
 	}
-	return exitSubmitted
+	return exitCodes[outcome.Status]
 }
 
 // runSession は、質問票をブラウザに出し、セッションが終わるまで待つ。

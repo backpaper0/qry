@@ -46,6 +46,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handlePage)
 	mux.Handle("GET /assets/", assets)
 	mux.Handle("POST /api/submit", requireJSON(s.handleSubmit))
+	mux.Handle("POST /api/cancel", requireJSON(s.handleCancel))
 	return withHeaders(mux)
 }
 

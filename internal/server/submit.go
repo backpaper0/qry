@@ -23,9 +23,5 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if !s.session.Finish(session.Outcome{Status: session.Submitted, Answers: answers}) {
-		http.Error(w, "このセッションは終了しています", http.StatusConflict)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	s.finish(w, session.Outcome{Status: session.Submitted, Answers: answers})
 }

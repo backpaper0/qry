@@ -23,6 +23,16 @@ export function unansweredSections(form) {
   return questionSections(form).filter((section) => !isAnswered(section));
 }
 
+/**
+ * ユーザーが何か入力したか。選択だけの場合も含む。
+ * 失うと困るかどうかを見るので、回答になっていない空白や、選んでいない「その他」の内容も入力とみなす。
+ */
+export function hasInput(form) {
+  return questionSections(form).some((section) =>
+    section.querySelector("input:checked") !== null ||
+    [...section.querySelectorAll('textarea, input[type="text"]')].some((field) => field.value !== ""));
+}
+
 /** 送信 API に渡す形で、すべての質問の入力を返す。 */
 export function readInputs(form) {
   return questionSections(form).map((section) => {

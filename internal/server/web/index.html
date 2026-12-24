@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/assets/question.css">
 <link rel="stylesheet" href="/assets/choice.css">
 <link rel="stylesheet" href="/assets/bar.css">
+<link rel="stylesheet" href="/assets/cancel.css">
 <link rel="stylesheet" href="/assets/completion.css">
 <script type="module" src="/assets/main.js"></script>
 </head>
@@ -19,6 +20,7 @@
 {{range .Questions}}{{template "question.html" .}}{{end}}
 {{template "bar.html" .}}
 </form>
+{{template "cancel-dialog.html" .}}
 </main>
 </body>
 </html>

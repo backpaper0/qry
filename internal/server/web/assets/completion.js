@@ -4,6 +4,10 @@ export function showSubmitted() {
   show("送信しました。このタブを閉じて、ターミナルに戻ってください。");
 }
 
+export function showCancelled() {
+  show("キャンセルしました。このタブを閉じて、ターミナルに戻ってください。");
+}
+
 function show(message) {
   const p = document.createElement("p");
   p.className = "completion";
