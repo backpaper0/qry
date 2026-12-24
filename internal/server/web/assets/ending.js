@@ -5,6 +5,7 @@ import { isConnected, markConnected, markLost, setUnconfirmed, stopWaiting } fro
 import { enableEndingButtons, lockControls, unlockControls } from "./controls.js";
 import { showEnded } from "./ended.js";
 import { connectEvents, disconnectEvents, reconnectEvents } from "./events.js";
+import { stopProtectingInput } from "./protection.js";
 import { tabId } from "./tab.js";
 
 /**
@@ -92,6 +93,7 @@ function connectionLost() {
 /** 自分のタブの操作で終わった。 */
 function complete(status) {
   finish("completed");
+  stopProtectingInput();
   if (status === "submitted") {
     showSubmitted();
   } else {

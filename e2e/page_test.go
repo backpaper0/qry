@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -14,6 +15,7 @@ import (
 	"github.com/chromedp/cdproto/input"
 	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 )
 
@@ -61,6 +63,80 @@ func (p *page) navigate(url string) {
 func (p *page) close() {
 	p.t.Helper()
 	p.cancel()
+}
+
+// reload は、ユーザーが再読み込みしたときと同じように画面を読み込み直す。
+// 離脱の確認が出たら、そのまま再読み込みする方を選ぶ。
+func (p *page) reload() {
+	p.t.Helper()
+	ctx, cancel := context.WithTimeout(p.ctx, waitLimit)
+	defer cancel()
+	dialogs := chromedp.Events(ctx, cdppage.JavascriptDialogOpening)
+	go func() {
+		for _, err := range dialogs {
+			if err != nil {
+				return
+			}
+			// 失敗すると再読み込みが終わらないので、下の Do がエラーになる。
+			chromedp.Call(ctx, cdppage.HandleJavaScriptDialog, cdppage.HandleJavaScriptDialogParams{Accept: true})
+		}
+	}()
+	if err := chromedp.Do(ctx, chromedp.Reload()); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// confirmsLeaving は、ユーザーがタブを閉じようとして、ブラウザ標準の離脱の確認が出たかを返す。
+// 出たときは閉じるのをやめるので、続けて操作できる。出なければタブは閉じている。
+//
+// ブラウザは、読み込んだ後に一度も操作していない画面では確認を出さない。fill は操作に数えられないので、
+// 先に click か press をしておくこと。
+func (p *page) confirmsLeaving() bool {
+	p.t.Helper()
+	ctx, cancel := context.WithTimeout(p.ctx, waitLimit)
+	defer cancel()
+	dialogs := make(chan *cdppage.EventJavascriptDialogOpening, 1)
+	err := chromedp.Listen(ctx, func(ev any) {
+		if dialog, ok := ev.(*cdppage.EventJavascriptDialogOpening); ok {
+			dialogs <- dialog
+		}
+	})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	// 確認が出ている間は応答が返らないことがあるので、待たない。
+	go chromedp.Call(ctx, cdppage.Close, cdp.Empty{})
+
+	var dialog *cdppage.EventJavascriptDialogOpening
+	eventually(p.t, "タブが閉じるか、離脱の確認が出る", func() bool {
+		select {
+		case dialog = <-dialogs:
+			return true
+		default:
+			return p.closed()
+		}
+	})
+	if dialog == nil {
+		return false
+	}
+	if dialog.Type != cdppage.DialogTypeBeforeunload {
+		p.t.Fatalf("離脱の確認でないダイアログが出た: %+v", dialog)
+	}
+	if _, err := chromedp.Call(ctx, cdppage.HandleJavaScriptDialog, cdppage.HandleJavaScriptDialogParams{Accept: false}); err != nil {
+		p.t.Fatal(err)
+	}
+	return true
+}
+
+// closed は、タブがもうブラウザにないかを返す。
+func (p *page) closed() bool {
+	p.t.Helper()
+	res, err := chromedp.CallBrowser(browserContext, target.GetTargets, target.GetTargetsParams{})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	id := chromedp.FromContext(p.ctx).Target.TargetID
+	return !slices.ContainsFunc(res.TargetInfos, func(info *target.Info) bool { return info.TargetID == id })
 }
 
 // holdRequest は url を開き、pattern に合うリクエストが送られる直前で止めて返る。
