@@ -9,6 +9,8 @@
   --accent: light-dark(#1f5fbf, #7fb0f5);
   --on-accent: light-dark(#fff, #10182a);
   --accent-bg: light-dark(#eaf1fc, #22314a);
+  --warn: light-dark(#9a5300, #f0b060);
+  --warn-bg: light-dark(#fdf2e2, #3a2c18);
 }
 * {
   box-sizing: border-box;

@@ -4,5 +4,6 @@
 <p class="question-meta">{{if gt .Total 1}}質問 {{.Number}} / {{.Total}}{{if $multiple}}・{{end}}{{end}}{{if $multiple}}複数選択可{{end}}</p>
 {{- end}}
 <div class="question-text" id="question-{{.Number}}-text">{{.Text}}</div>
+<p class="question-reason" id="question-{{.Number}}-reason"></p>
 {{if eq .Type "text"}}{{template "field-text.html" .}}{{else}}{{template "field-choice.html" .}}{{end}}
 </section>
