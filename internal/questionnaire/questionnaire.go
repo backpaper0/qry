@@ -1,7 +1,10 @@
 // Package questionnaire は、呼び出し元が渡す質問票と、それに対する回答を表す。
 package questionnaire
 
-import "strconv"
+import (
+	"fmt"
+	"strconv"
+)
 
 // Type は質問の種類。値は質問票と結果の JSON の type と同じ。
 type Type string
@@ -41,12 +44,20 @@ type Option struct {
 }
 
 // FromTexts は、質問文だけを並べた簡易形式から、自由記述の質問票を作る。
-func FromTexts(texts []string) Questionnaire {
+// 質問文に問題があれば、すべてをまとめたエラーを返す。
+func FromTexts(texts []string) (Questionnaire, error) {
 	var q Questionnaire
+	var ps problems
 	for i, text := range texts {
+		if isBlank(text) {
+			ps.add(fmt.Sprintf("質問 %d", i+1), "空にできません")
+		}
 		q.Questions = append(q.Questions, Question{ID: defaultID(i), Type: Text, Text: text})
 	}
-	return q
+	if err := ps.err(); err != nil {
+		return Questionnaire{}, err
+	}
+	return q, nil
 }
 
 // defaultID は、id を省略した質問の id を質問票内の位置（0 始まり）から決める。

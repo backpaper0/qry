@@ -40,12 +40,14 @@ func parseOptions(args []string, stdin io.Reader) (options, error) {
 	}
 	opts := options{noOpen: *noOpen}
 	var err error
-	if flags.Changed("file") {
+	if flags.Changed("file") && flags.NArg() > 0 {
+		err = errors.New("質問を並べる形式と -f は併用できません。どちらか一方にしてください")
+	} else if flags.Changed("file") {
 		opts.questionnaire, err = readQuestionnaire(*file, stdin)
 	} else if flags.NArg() == 0 {
 		err = errors.New("質問がありません")
 	} else {
-		opts.questionnaire = questionnaire.FromTexts(flags.Args())
+		opts.questionnaire, err = questionnaire.FromTexts(flags.Args())
 	}
 	if err != nil {
 		return options{}, err
