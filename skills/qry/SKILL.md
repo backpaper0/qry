@@ -35,7 +35,7 @@ qry は、質問票をブラウザに表示してユーザーの回答を待ち�
    - ないとき: 下のコマンドの `<os>` を `darwin` か `linux`、`<arch>` を `amd64` か `arm64` に置き換えたもの
 
      ```sh
-     curl -fsSL https://github.com/backpaper0/qry/releases/latest/download/qry_<os>_<arch>.tar.gz | sudo tar -xz -C /usr/local/bin qry
+     sudo mkdir -p /usr/local/bin && curl -fsSL https://github.com/backpaper0/qry/releases/latest/download/qry_<os>_<arch>.tar.gz | sudo tar -xzo -C /usr/local/bin qry
      ```
 2. ユーザーが了承したときだけ、示したコマンドを実行する。成功したら手順の 1 に戻る。
 3. 了承されないか、導入に失敗したら、質問を会話や `AskUserQuestion` で聞いて作業を続ける。
