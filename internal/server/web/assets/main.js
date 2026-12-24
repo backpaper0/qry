@@ -3,6 +3,7 @@ import { setUpCancel } from "./cancel.js";
 import { isAnswering, sessionEnded, submitAnswers } from "./ending.js";
 import { connectEvents } from "./events.js";
 import { readInputs, selectOtherOnInput } from "./questions.js";
+import { trackRemaining } from "./remaining.js";
 import { enableSubmitKey } from "./submit-key.js";
 import { trackUnanswered } from "./unanswered.js";
 
@@ -12,7 +13,7 @@ selectOtherOnInput(form);
 const checkAnswered = trackUnanswered(form);
 enableSubmitKey(form);
 setUpCancel(form);
-connectEvents({ onEnded: sessionEnded });
+connectEvents({ onEnded: sessionEnded, onRemaining: trackRemaining() });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

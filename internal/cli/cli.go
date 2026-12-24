@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/spf13/pflag"
 
@@ -23,6 +24,7 @@ const (
 	exitRuntimeError = 1
 	exitUsageError   = 2
 	exitCancelled    = 3
+	exitTimedOut     = 4
 	// 中断では、シェルの慣習に合わせてシグナルの番号を足した値（SIGINT は 130、SIGTERM は 143）にする。
 	exitInterruptedBase = 128
 )
@@ -31,6 +33,7 @@ const (
 var exitCodes = map[session.Status]int{
 	session.Submitted: exitSubmitted,
 	session.Cancelled: exitCancelled,
+	session.TimedOut:  exitTimedOut,
 }
 
 // interruptions は、中断として扱うシグナルと、メッセージに出す名前。
@@ -48,6 +51,8 @@ qry がリモートで動いている場合は、手元のマシンでポート�
 
 // Run は qry を実行し、終了コードを返す。
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	// 制限時間は起動時から数えるので、質問票を読むのを待つ間も含める。
+	started := time.Now()
 	opts, err := parseOptions(args, stdin)
 	if errors.Is(err, pflag.ErrHelp) {
 		fmt.Fprint(stdout, helpText)
@@ -61,7 +66,11 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, versionText())
 		return 0
 	}
-	outcome, err := runSession(opts, stderr)
+	var deadline time.Time
+	if opts.timeout > 0 {
+		deadline = started.Add(opts.timeout)
+	}
+	outcome, err := runSession(opts, deadline, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "エラー: %v\n", err)
 		return exitRuntimeError
@@ -78,14 +87,21 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 // runSession は、質問票をブラウザに出し、セッションが終わるまで待つ。
-func runSession(opts options, stderr io.Writer) (session.Outcome, error) {
+// deadline は制限時間の切れる時刻で、ゼロ値なら無制限。
+func runSession(opts options, deadline time.Time, stderr io.Writer) (session.Outcome, error) {
 	// 受け取るのはやめない。終わった後に届いたシグナルで、結果を出す前に止まらないようにするため。
 	signals := make(chan os.Signal, 1)
 	for sig := range interruptions {
 		signal.Notify(signals, sig)
 	}
 
-	sess := session.New()
+	sess := session.New(deadline)
+	select {
+	case <-sess.Done():
+		// 質問票を読む間に時間切れになった。もう答えられないので、画面は開かない。
+		return sess.Outcome(), nil
+	default:
+	}
 	srv, err := server.Start(opts.questionnaire, sess, opts.port)
 	if errors.Is(err, syscall.EADDRINUSE) && opts.port != 0 {
 		return session.Outcome{}, fmt.Errorf("ポート %d は使用中です。別の qry が回答待ちの可能性があります", opts.port)

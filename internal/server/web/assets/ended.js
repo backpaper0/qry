@@ -9,6 +9,7 @@ const COPY_HINT = "入力した内容は、この画面からコピーできま�
 const REASONS = {
   submitted: { text: "別のタブで送信済みです。" },
   cancelled: { text: "別のタブでキャンセルされました。" },
+  timed_out: { text: "制限時間を過ぎたため、回答は送信されていません。", copyable: true },
   interrupted: { text: "qry が中断されたため、回答は送信されていません。", copyable: true },
 };
 

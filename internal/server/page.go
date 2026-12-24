@@ -27,6 +27,8 @@ type pageView struct {
 	SessionID string
 	// TabID は画面を渡すたびに変わる。/api/events につないだタブを見分ける。
 	TabID string
+	// TimeLimited は、制限時間があるか。残り時間そのものは /api/events で送る。
+	TimeLimited bool
 	// Title と Description は、呼び出し元が省略していれば空。
 	Title       string
 	Description string
@@ -43,6 +45,7 @@ func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
 	view := newPageView(s.questionnaire)
 	view.SessionID = s.session.ID()
 	view.TabID = rand.Text()
+	_, view.TimeLimited = s.session.Remaining()
 	var buf bytes.Buffer
 	if err := pages.ExecuteTemplate(&buf, "index.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

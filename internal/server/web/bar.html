@@ -1,6 +1,7 @@
 {{- /* 画面の下部に固定するバー。 */ -}}
 <div class="bar">
 {{template "unanswered.html" .}}
+{{if .TimeLimited}}{{template "remaining.html"}}{{end}}
 <button type="button" class="cancel" id="cancel">キャンセル</button>
 <button type="submit" class="primary">送信</button>
 <kbd class="submit-key" id="submit-key"></kbd>
