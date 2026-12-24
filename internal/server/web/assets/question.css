@@ -12,7 +12,6 @@
 }
 .question-text {
   margin: 0 0 12px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .field-text {
