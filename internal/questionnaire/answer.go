@@ -66,7 +66,7 @@ func (q Question) answerChoice(in Input) (Answer, error) {
 	}
 	count := len(answer.Selected)
 	if q.Other && in.Other != nil {
-		// ほかの選択肢を選んでいても、「その他」の内容が空なら答えの途中とみなす。
+		// 選択肢も選んでいても、「その他」の内容が空なら答えの途中とみなす。
 		if isBlank(*in.Other) {
 			return Answer{}, errNoAnswer
 		}

@@ -246,7 +246,7 @@ func TestBlankOtherIsUnanswered(t *testing.T) {
 
 				page := openPage(t, qry.url())
 				if question.kind == "multiple" {
-					// ほかの選択肢を選んでいても、空の「その他」は未回答とみなす。
+					// 選択肢も選んでいても、空の「その他」は未回答とみなす。
 					page.click("checkbox", "PostgreSQL")
 				}
 				page.click(question.role, "その他")
@@ -289,9 +289,7 @@ func TestNarrowStructuredPageDoesNotScrollHorizontally(t *testing.T) {
 
 	page.setWidth(360)
 	page.find("textbox", "その他の内容")
-	if got := eval[int](page, "document.documentElement.scrollWidth"); got > 360 {
-		t.Errorf("幅 360px の画面の内容の幅 = %dpx", got)
-	}
+	assertFitsWidth(t, page, 360)
 }
 
 // startJSON は、構造化形式の質問票を stdin から渡して qry を起動する。

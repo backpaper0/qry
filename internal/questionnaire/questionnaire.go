@@ -30,7 +30,7 @@ type Question struct {
 	Text string
 	// Options は選択肢。自由記述では空。
 	Options []Option
-	// Other は、選択肢の最後に「その他」を出すか。自由記述では使わない。
+	// Other は、選択肢の後に「その他」を出すか。自由記述では使わない。
 	Other bool
 }
 

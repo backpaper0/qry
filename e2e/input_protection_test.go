@@ -22,7 +22,7 @@ func TestReloadKeepsInput(t *testing.T) {
 	page.click("checkbox", "通知")
 	page.click("checkbox", "印刷")
 	page.within("group", "必要な機能は？").fill("その他の内容", "CSV 出力")
-	// 「その他」に書いてから、ほかの選択肢に変える。
+	// 「その他」に書いてから、選択肢に選び直す。
 	start := page.within("radiogroup", "いつ始めますか？")
 	start.fill("その他の内容", "来月")
 	start.click("radio", "今週")
@@ -101,6 +101,9 @@ func TestOtherSessionOnSamePortDoesNotGetInput(t *testing.T) {
 	page.reload()
 
 	page.waitText("未回答")
+	if got := eval[string](page, `document.querySelector("textarea").value`); got != "" {
+		t.Errorf("前のセッションの内容が入力欄に出ている: %q", got)
+	}
 	assertStored(t, page, "前のセッションの内容", false)
 	page.fill("名前は？", "新しい内容")
 	page.click("button", "送信")
@@ -136,7 +139,9 @@ func TestInputIsForgottenAndTabClosesFreelyAfterFinishing(t *testing.T) {
 }
 
 // assertStored は、text がタブの sessionStorage に残っているかを確かめる。
-// 消えたことは画面からは分からないので、保存先を直接見る。
+//
+// 保存先を直接見るのは、消えたことが画面には現れないため。セッションが終わると同じ ID の画面は二度と
+// 開けず、別のセッションの画面は、消さずに残していても復元しない。
 func assertStored(t *testing.T, p *page, text string, want bool) {
 	t.Helper()
 	stored := eval[string](p, "JSON.stringify(Object.values(sessionStorage))")

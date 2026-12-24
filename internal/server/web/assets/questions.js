@@ -1,6 +1,7 @@
 // 質問ごとの入力の読み取り。種類による違いはここに集める。
 
-const OTHER_CHOICE = 'input[value="other"]:is([type="radio"], [type="checkbox"])';
+// 「その他」のラジオボタンかチェックボックス。
+const OTHER_SELECTOR = 'input[value="other"]:is([type="radio"], [type="checkbox"])';
 
 /** 「その他」の内容を入力し始めたら「その他」を選ぶ。 */
 export function selectOtherOnInput(form) {
@@ -8,7 +9,7 @@ export function selectOtherOnInput(form) {
   form.addEventListener("input", (event) => {
     const field = event.target;
     if (field.matches('input[type="text"]') && field.value !== "") {
-      field.closest("[data-question-id]").querySelector(OTHER_CHOICE).checked = true;
+      field.closest("[data-question-id]").querySelector(OTHER_SELECTOR).checked = true;
     }
   }, { capture: true });
 }
@@ -38,13 +39,13 @@ export function hasInput(form) {
  * readInputs と違い、選んでいない「その他」の内容も含む。
  */
 export function readDraft(form) {
-  return inputFields(form).map((field) => isChoice(field) ? field.checked : field.value);
+  return inputFields(form).map((field) => isCheckable(field) ? field.checked : field.value);
 }
 
 /** 同じ質問票で readDraft が返した状態に戻す。input イベントは起きない。 */
 export function restoreDraft(form, draft) {
   inputFields(form).forEach((field, i) => {
-    if (isChoice(field)) {
+    if (isCheckable(field)) {
       field.checked = draft[i];
     } else {
       field.value = draft[i];
@@ -57,15 +58,15 @@ function inputFields(form) {
   return questionSections(form).flatMap((section) => [...section.querySelectorAll("textarea, input")]);
 }
 
-/** 文章の欄ではなく、選択肢か。 */
-function isChoice(field) {
+/** 文章の欄ではなく、ラジオボタンかチェックボックスか。「その他」のものも含む。 */
+function isCheckable(field) {
   return field.matches('[type="radio"], [type="checkbox"]');
 }
 
 /** すべての入力欄を変更できなくする。文章は選択とコピーができるように、無効にはしない。 */
 export function makeReadOnly(form) {
   for (const field of inputFields(form)) {
-    if (isChoice(field)) {
+    if (isCheckable(field)) {
       // readonly の効かない種類なので、無効にする。
       field.disabled = true;
     } else {
@@ -107,7 +108,7 @@ function isAnswered(section) {
   if (isText(section)) {
     return textField(section).value.trim() !== "";
   }
-  // ほかの選択肢を選んでいても、「その他」の内容が空なら答えの途中とみなす。
+  // 選択肢も選んでいても、「その他」の内容が空なら答えの途中とみなす。
   if (isOtherSelected(section)) {
     return otherField(section).value.trim() !== "";
   }
@@ -122,14 +123,14 @@ function textField(section) {
   return section.querySelector("textarea");
 }
 
-/** 選んだ選択肢の位置（0 始まり）を返す。 */
+/** 選んだ選択肢の位置（0 始まり）を返す。「その他」は含まない。 */
 function selectedOptions(section) {
   return [...section.querySelectorAll('input:checked:not([value="other"])')].map((input) => Number(input.value));
 }
 
 /** 「その他」を選んでいるか。「その他」のない質問では false。 */
 function isOtherSelected(section) {
-  return section.querySelector(OTHER_CHOICE)?.checked ?? false;
+  return section.querySelector(OTHER_SELECTOR)?.checked ?? false;
 }
 
 function otherField(section) {
