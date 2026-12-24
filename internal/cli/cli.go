@@ -23,8 +23,8 @@ const (
 )
 
 // Run は qry を実行し、終了コードを返す。
-func Run(args []string, stdout, stderr io.Writer) int {
-	opts, err := parseOptions(args)
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	opts, err := parseOptions(args, stdin)
 	if errors.Is(err, pflag.ErrHelp) {
 		fmt.Fprint(stdout, helpText)
 		return 0

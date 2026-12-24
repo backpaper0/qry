@@ -1,0 +1,12 @@
+/* 質問票の見出しと、質問全体に共通する説明。 */
+.title {
+  margin: 0 0 12px;
+  font-size: 26px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.description {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

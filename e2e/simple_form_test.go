@@ -122,15 +122,7 @@ func TestQuestionNumbers(t *testing.T) {
 		t.Parallel()
 		page := openPage(t, startQuestions(t, "名前は？", "所属は？").url())
 
-		text := page.text()
-		rest := text
-		for _, want := range []string{"質問 1 / 2", "名前は？", "質問 2 / 2", "所属は？"} {
-			_, after, ok := strings.Cut(rest, want)
-			if !ok {
-				t.Fatalf("%q が順番どおりに出ていない:\n%s", want, text)
-			}
-			rest = after
-		}
+		assertInOrder(t, page.text(), "質問 1 / 2", "名前は？", "質問 2 / 2", "所属は？")
 	})
 	t.Run("質問が 1 件なら番号を出さない", func(t *testing.T) {
 		t.Parallel()

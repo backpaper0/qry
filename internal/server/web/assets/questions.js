@@ -1,5 +1,18 @@
 // 質問ごとの入力の読み取り。種類による違いはここに集める。
 
+const OTHER_CHOICE = 'input[value="other"]:is([type="radio"], [type="checkbox"])';
+
+/** 「その他」の内容を入力し始めたら「その他」を選ぶ。 */
+export function selectOtherOnInput(form) {
+  // 同じ input イベントを聞くほかの部品から、選んだ後の状態が見えるよう、capture で先に動かす。
+  form.addEventListener("input", (event) => {
+    const field = event.target;
+    if (field.matches('input[type="text"]') && field.value !== "") {
+      field.closest("[data-question-id]").querySelector(OTHER_CHOICE).checked = true;
+    }
+  }, { capture: true });
+}
+
 /** 質問の要素を、質問票の順に返す。 */
 export function questionSections(form) {
   return [...form.querySelectorAll("[data-question-id]")];
@@ -7,17 +20,50 @@ export function questionSections(form) {
 
 /** まだ答えていない質問の要素を返す。空白と改行だけの入力は答えとみなさない。 */
 export function unansweredSections(form) {
-  return questionSections(form).filter((section) => textField(section).value.trim() === "");
+  return questionSections(form).filter((section) => !isAnswered(section));
 }
 
 /** 送信 API に渡す形で、すべての質問の入力を返す。 */
 export function readInputs(form) {
-  return questionSections(form).map((section) => ({
-    id: section.dataset.questionId,
-    text: textField(section).value,
-  }));
+  return questionSections(form).map((section) => {
+    const id = section.dataset.questionId;
+    if (isText(section)) {
+      return { id, text: textField(section).value };
+    }
+    const other = isOtherSelected(section) ? otherField(section).value : null;
+    return { id, selected: selectedOptions(section), other };
+  });
+}
+
+function isAnswered(section) {
+  if (isText(section)) {
+    return textField(section).value.trim() !== "";
+  }
+  // ほかの選択肢を選んでいても、「その他」の内容が空なら答えの途中とみなす。
+  if (isOtherSelected(section)) {
+    return otherField(section).value.trim() !== "";
+  }
+  return selectedOptions(section).length > 0;
+}
+
+function isText(section) {
+  return section.dataset.questionType === "text";
 }
 
 function textField(section) {
   return section.querySelector("textarea");
+}
+
+/** 選んだ選択肢の位置（0 始まり）を返す。 */
+function selectedOptions(section) {
+  return [...section.querySelectorAll('input:checked:not([value="other"])')].map((input) => Number(input.value));
+}
+
+/** 「その他」を選んでいるか。「その他」のない質問では false。 */
+function isOtherSelected(section) {
+  return section.querySelector(OTHER_CHOICE)?.checked ?? false;
+}
+
+function otherField(section) {
+  return section.querySelector('input[type="text"]');
 }

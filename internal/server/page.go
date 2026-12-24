@@ -21,8 +21,10 @@ var (
 
 // pageView は index.html に渡す値。
 type pageView struct {
-	Title     string
-	Questions []questionView
+	// Title と Description は、呼び出し元が省略していれば空。
+	Title       string
+	Description string
+	Questions   []questionView
 }
 
 type questionView struct {
@@ -42,7 +44,7 @@ func (s *Server) handlePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func newPageView(q questionnaire.Questionnaire) pageView {
-	view := pageView{Title: "qry の質問票"}
+	view := pageView{Title: q.Title, Description: q.Description}
 	for i, question := range q.Questions {
 		view.Questions = append(view.Questions, questionView{
 			Question: question,

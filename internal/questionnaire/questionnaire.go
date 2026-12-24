@@ -6,11 +6,18 @@ import "strconv"
 // Type は質問の種類。値は質問票と結果の JSON の type と同じ。
 type Type string
 
-const Text Type = "text"
+const (
+	Text     Type = "text"
+	Single   Type = "single"
+	Multiple Type = "multiple"
+)
 
 // Questionnaire は、id の補完などを済ませた質問票。
 type Questionnaire struct {
-	Questions []Question
+	// Title と Description は、省略されていれば空。
+	Title       string
+	Description string
+	Questions   []Question
 }
 
 type Question struct {
@@ -18,6 +25,19 @@ type Question struct {
 	Type Type
 	// Text は質問文。呼び出し元が書いたまま持つ。
 	Text string
+	// Options は選択肢。自由記述では空。
+	Options []Option
+	// Other は、選択肢の最後に「その他」を出すか。自由記述では使わない。
+	Other bool
+}
+
+// Option は、呼び出し元が用意した選択肢。
+type Option struct {
+	Label string
+	// Description は補足説明。省略されていれば空。
+	Description string
+	// Recommended は、呼び出し元が勧めるという印。選択済みにはしない。
+	Recommended bool
 }
 
 // FromTexts は、質問文だけを並べた簡易形式から、自由記述の質問票を作る。

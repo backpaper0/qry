@@ -1,0 +1,65 @@
+/* 単一選択と複数選択の入力欄。 */
+.choices {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.choice {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.choice + .choice {
+  border-top: 1px solid var(--line);
+}
+.choice:has(:checked) {
+  background: var(--accent-bg);
+}
+.choice input:is([type="radio"], [type="checkbox"]) {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 6px 0 0;
+  accent-color: var(--accent);
+}
+/* 枠の角丸で切り取られないよう、フォーカスの枠は内側に描く。 */
+.choice :focus-visible {
+  outline-offset: -2px;
+}
+.choice-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* ラベルは「その他」の文字までにする。入力欄を押しただけでは選ばれない。 */
+.choice-other {
+  display: contents;
+  cursor: pointer;
+}
+.choice input[type="text"] {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 4px 10px;
+}
+.choice-description {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.badge {
+  display: inline-block;
+  border-radius: 5px;
+  background: var(--accent-bg);
+  padding: 4px 7px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}

@@ -21,6 +21,8 @@ import (
 type page struct {
 	t   *testing.T
 	ctx context.Context
+	// scope は、要素を探す範囲。0 なら画面全体。
+	scope cdp.BackendNodeID
 }
 
 // openPage は、ほかのテストと Cookie や sessionStorage を共有しない新しいタブで url を開く。
@@ -80,6 +82,15 @@ func (p *page) click(role, name string) {
 	})
 }
 
+// within は、役割とラベルが一致する要素の中だけを探す page を返す。
+// 同じラベルの要素が質問ごとにあるとき（「その他」など）に使う。
+func (p *page) within(role, name string) *page {
+	p.t.Helper()
+	scoped := *p
+	scoped.scope = p.find(role, name)
+	return &scoped
+}
+
 // find は、役割とラベルが一致する要素がちょうど 1 つになるまで待つ。
 func (p *page) find(role, name string) cdp.BackendNodeID {
 	p.t.Helper()
@@ -101,15 +112,15 @@ func (p *page) query(role, name string) []cdp.BackendNodeID {
 	p.t.Helper()
 	ctx, cancel := context.WithTimeout(p.ctx, waitLimit)
 	defer cancel()
-	document, err := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: "document"})
-	if err != nil {
-		p.t.Fatal(err)
+	params := accessibility.QueryAXTreeParams{BackendNodeID: p.scope, Role: role, AccessibleName: name}
+	if p.scope == 0 {
+		document, err := chromedp.Call(ctx, runtime.Evaluate, runtime.EvaluateParams{Expression: "document"})
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		params.ObjectID = document.Result.ObjectID
 	}
-	res, err := chromedp.Call(ctx, accessibility.QueryAXTree, accessibility.QueryAXTreeParams{
-		ObjectID:       document.Result.ObjectID,
-		Role:           role,
-		AccessibleName: name,
-	})
+	res, err := chromedp.Call(ctx, accessibility.QueryAXTree, params)
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -134,6 +145,19 @@ func (p *page) waitText(text string) {
 	eventually(p.t, "画面に「"+text+"」が出る", func() bool {
 		return strings.Contains(p.text(), text)
 	})
+}
+
+// assertInOrder は、wants が text の中にこの順で出ていることを確かめる。
+func assertInOrder(t *testing.T, text string, wants ...string) {
+	t.Helper()
+	rest := text
+	for _, want := range wants {
+		_, after, ok := strings.Cut(rest, want)
+		if !ok {
+			t.Fatalf("%q が順番どおりに出ていない:\n%s", want, text)
+		}
+		rest = after
+	}
 }
 
 // setWidth は、ウィンドウの内側の幅を変える。

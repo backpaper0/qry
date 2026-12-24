@@ -1,0 +1,19 @@
+{{- /* 単一選択と複数選択の入力欄。input の value は選択肢の位置（0 始まり）。 */ -}}
+{{$number := .Number}}{{$type := "checkbox"}}{{$role := "group"}}
+{{- if eq .Type "single"}}{{$type = "radio"}}{{$role = "radiogroup"}}{{end -}}
+<div class="choices" role="{{$role}}" aria-labelledby="question-{{$number}}-text">
+{{range $i, $option := .Options}}{{$id := printf "question-%d-option-%d" $number $i -}}
+<label class="choice">
+<input type="{{$type}}" name="question-{{$number}}" value="{{$i}}" autocomplete="off" aria-labelledby="{{$id}}-label" aria-describedby="{{$id}}-recommended {{$id}}-description">
+<span class="choice-body"><span id="{{$id}}-label">{{.Label}}</span>
+{{- if .Recommended}} <span class="badge" id="{{$id}}-recommended">推奨</span>{{end}}
+{{- if .Description}}<span class="choice-description" id="{{$id}}-description">{{.Description}}</span>{{end}}</span>
+</label>
+{{end}}
+{{- if .Other}}{{$id := printf "question-%d-other" $number -}}
+<div class="choice">
+<label class="choice-other"><input type="{{$type}}" name="question-{{$number}}" value="other" autocomplete="off" aria-labelledby="{{$id}}-label">
+<span id="{{$id}}-label">その他</span></label>
+<input type="text" class="choice-body" autocomplete="off" aria-label="その他の内容" placeholder="自由に入力">
+</div>
+{{end}}</div>

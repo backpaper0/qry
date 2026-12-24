@@ -1,6 +1,8 @@
 {{- /* 質問 1 件。id は呼び出し元が自由に付けるため、要素の id には番号を使う。 */ -}}
 <section class="question" data-question-id="{{.ID}}" data-question-type="{{.Type}}">
-{{if gt .Total 1}}<p class="question-meta">質問 {{.Number}} / {{.Total}}</p>{{end}}
+{{$multiple := eq .Type "multiple"}}{{if or (gt .Total 1) $multiple -}}
+<p class="question-meta">{{if gt .Total 1}}質問 {{.Number}} / {{.Total}}{{if $multiple}}・{{end}}{{end}}{{if $multiple}}複数選択可{{end}}</p>
+{{- end}}
 <div class="question-text" id="question-{{.Number}}-text">{{.Text}}</div>
-{{if eq .Type "text"}}{{template "field-text.html" .}}{{end}}
+{{if eq .Type "text"}}{{template "field-text.html" .}}{{else}}{{template "field-choice.html" .}}{{end}}
 </section>
