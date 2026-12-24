@@ -46,7 +46,7 @@ func setUpAndRun(m *testing.M) (int, error) {
 	defer os.RemoveAll(dir)
 
 	qryBinary = filepath.Join(dir, "qry")
-	if err := buildQry(qryBinary); err != nil {
+	if err := buildQry(".", qryBinary); err != nil {
 		return 0, err
 	}
 	recordingOpenerDir = filepath.Join(dir, "recording-opener")
@@ -63,7 +63,8 @@ func setUpAndRun(m *testing.M) (int, error) {
 	return m.Run(), nil
 }
 
-func buildQry(path string) error {
+// buildQry は、dir を含むモジュールの qry をビルドして path に置く。
+func buildQry(dir, path string) error {
 	args := []string{"build", "-o", path}
 	cgo := "CGO_ENABLED=0"
 	if raceEnabled {
@@ -71,6 +72,7 @@ func buildQry(path string) error {
 		cgo = "CGO_ENABLED=1"
 	}
 	cmd := exec.Command("go", append(args, "github.com/backpaper0/qry")...)
+	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), cgo)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("qry をビルドできません: %w\n%s", err, out)

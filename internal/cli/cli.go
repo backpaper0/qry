@@ -33,6 +33,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "エラー: %v\n使い方は qry --help で確かめられます。\n", err)
 		return exitUsageError
 	}
+	if opts.version {
+		fmt.Fprintln(stdout, versionText())
+		return 0
+	}
 	outcome, err := runSession(opts.questionnaire, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "エラー: %v\n", err)

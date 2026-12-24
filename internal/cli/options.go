@@ -12,6 +12,8 @@ import (
 
 // options は、引数から決まる 1 回の起動の内容。
 type options struct {
+	// version が true なら、版を出すだけで終わる。
+	version       bool
 	questionnaire questionnaire.Questionnaire
 }
 
@@ -20,8 +22,12 @@ func parseOptions(args []string) (options, error) {
 	flags := pflag.NewFlagSet("qry", pflag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.Usage = func() {}
+	version := flags.Bool("version", false, "")
 	if err := flags.Parse(args); err != nil {
 		return options{}, describeFlagError(err)
+	}
+	if *version {
+		return options{version: true}, nil
 	}
 	if flags.NArg() == 0 {
 		return options{}, errors.New("質問がありません")
