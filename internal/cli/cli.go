@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -43,10 +45,17 @@ var interruptions = map[syscall.Signal]string{
 	syscall.SIGTERM: "SIGTERM",
 }
 
-// openFailedText は、ブラウザを開けなかったときの案内。引数はポートの番号。
-const openFailedText = `ブラウザを開けませんでした。上の URL をブラウザで開いてください。
-qry がリモートで動いている場合は、手元のマシンでポートを転送してから開いてください:
-  ssh -L %[1]d:127.0.0.1:%[1]d <接続先>
+// exposedText は、ほかのマシンからも届きうるアドレスで待ち受けているときの案内。引数はそのアドレス。
+// QRY_HOST を設定したまま忘れていても気づけるようにする。
+const exposedText = "%s で待ち受けています。ほかのマシンからも開けることがあります。\n"
+
+// openFailedText は、ブラウザを開けなかったときの案内。
+const openFailedText = "ブラウザを開けませんでした。上の URL をブラウザで開いてください。\n"
+
+// forwardingText は、openFailedText に続けるポート転送の案内。引数は、ポートの番号と待ち受けているアドレス。
+// ループバック以外で待ち受けているときは、ユーザーが別の経路で開くつもりなので出さない。
+const forwardingText = `qry がリモートで動いている場合は、手元のマシンでポートを転送してから開いてください:
+  ssh -L %d:%s <接続先>
 ポートを固定するには --port または環境変数 QRY_PORT を指定します。
 `
 
@@ -139,9 +148,12 @@ func runSession(sess *session.Session, q questionnaire.Questionnaire, opts optio
 		return sess.Outcome(), nil
 	default:
 	}
-	srv, err := server.Start(q, sess, opts.port)
+	srv, err := server.Start(q, sess, opts.host, opts.port)
 	if errors.Is(err, syscall.EADDRINUSE) && opts.port != 0 {
 		return session.Outcome{}, fmt.Errorf("ポート %d は使用中です。別の qry が回答待ちの可能性があります", opts.port)
+	}
+	if errors.Is(err, syscall.EADDRNOTAVAIL) {
+		return session.Outcome{}, fmt.Errorf("%s で待ち受けられません。このマシンのアドレスを指定してください", opts.host)
 	}
 	if err != nil {
 		return session.Outcome{}, fmt.Errorf("サーバーを起動できません: %w", err)
@@ -149,6 +161,9 @@ func runSession(sess *session.Session, q questionnaire.Questionnaire, opts optio
 	defer srv.Stop()
 
 	fmt.Fprintf(stderr, "質問票: %s\n", srv.URL())
+	if !opts.host.IsLoopback() {
+		fmt.Fprintf(stderr, exposedText, opts.host)
+	}
 	opened := make(chan error, 1)
 	if !opts.noOpen {
 		go func() { opened <- browser.Open(srv.URL()) }()
@@ -163,7 +178,11 @@ func runSession(sess *session.Session, q questionnaire.Questionnaire, opts optio
 		case err := <-opened:
 			// 手元で開けばよいので、開けなくても待ち続ける。
 			if err != nil {
-				fmt.Fprintf(stderr, openFailedText, srv.Port())
+				fmt.Fprint(stderr, openFailedText)
+				if opts.host.IsLoopback() {
+					target := net.JoinHostPort(opts.host.String(), strconv.Itoa(srv.Port()))
+					fmt.Fprintf(stderr, forwardingText, srv.Port(), target)
+				}
 			}
 		}
 	}

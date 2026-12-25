@@ -108,7 +108,7 @@ func run(t *testing.T, c command) result {
 	return start(t, c).wait()
 }
 
-var urlLine = regexp.MustCompile(`(?m)^質問票: (http://127\.0\.0\.1:[0-9]+/)$`)
+var urlLine = regexp.MustCompile(`(?m)^質問票: (http://(?:[0-9.]+|\[[0-9a-f:]+\]):[0-9]+/)$`)
 
 // url は、stderr に案内された質問票の URL を返す。
 func (p *process) url() string {

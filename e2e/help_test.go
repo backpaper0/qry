@@ -35,7 +35,7 @@ func TestHelpExplainsUsage(t *testing.T) {
 		"title", "description", "questions", "id", "type", "question", "options", "other", "label", "recommended",
 		"送信", "実行時エラー", "入力エラー", "キャンセル", "タイムアウト", "中断", "130", "143",
 		`{"status": "cancelled"}`, `{"status": "timed_out"}`,
-		"-f, --file <path>", "--timeout <時間>", "--port <番号>", "QRY_PORT", "--no-open", "-h, --help", "--version",
+		"-f, --file <path>", "--timeout <時間>", "--port <番号>", "QRY_PORT", "--host <アドレス>", "QRY_HOST", "--no-open", "-h, --help", "--version",
 		"ポート転送のためにユーザーが設定するもので、呼び出し元は通常指定しない",
 		"バックグラウンド",
 	} {
