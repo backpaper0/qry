@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/netip"
 	"os"
 	"strconv"
 	"syscall"
@@ -15,6 +16,10 @@ import (
 	"github.com/backpaper0/qry/internal/questionnaire"
 )
 
+// defaultHost は、同じマシンからしかつながらないアドレス。暗号化されない質問と回答が、
+// ユーザーの指定なしに外へ出ないようにする。
+var defaultHost = netip.MustParseAddr("127.0.0.1")
+
 // options は、引数から決まる 1 回の起動の内容。
 type options struct {
 	// version が true なら、版を出すだけで終わる。
@@ -23,6 +28,8 @@ type options struct {
 	structured bool
 	file       string
 	texts      []string
+	// host は待ち受けるアドレス。
+	host netip.Addr
 	// port は固定するポート。0 なら空いているポートを使う。
 	port int
 	// noOpen なら、ブラウザを自動で開かない。
@@ -39,6 +46,7 @@ func parseOptions(args []string) (options, error) {
 	flags.Usage = func() {}
 	file := flags.StringP("file", "f", "", "")
 	version := flags.Bool("version", false, "")
+	host := flags.String("host", "", "")
 	port := flags.String("port", "", "")
 	noOpen := flags.Bool("no-open", false, "")
 	timeout := flags.String("timeout", "", "")
@@ -48,7 +56,7 @@ func parseOptions(args []string) (options, error) {
 	if *version {
 		return options{version: true}, nil
 	}
-	opts := options{noOpen: *noOpen, structured: flags.Changed("file"), file: *file, texts: flags.Args()}
+	opts := options{host: defaultHost, noOpen: *noOpen, structured: flags.Changed("file"), file: *file, texts: flags.Args()}
 	if opts.structured && len(opts.texts) > 0 {
 		return options{}, errors.New("質問を並べる形式と -f は併用できません。どちらか一方にしてください")
 	}
@@ -59,6 +67,14 @@ func parseOptions(args []string) (options, error) {
 		return options{}, errors.New("質問がありません")
 	}
 	var err error
+	if flags.Changed("host") {
+		opts.host, err = parseHost("--host", *host)
+	} else if env := os.Getenv("QRY_HOST"); env != "" {
+		opts.host, err = parseHost("環境変数 QRY_HOST", env)
+	}
+	if err != nil {
+		return options{}, err
+	}
 	if flags.Changed("port") {
 		opts.port, err = parsePort("--port", *port)
 	} else if env := os.Getenv("QRY_PORT"); env != "" {
@@ -83,6 +99,16 @@ func parseTimeout(value string) (time.Duration, error) {
 		return 0, fmt.Errorf("--timeout には 25m や 90s のように、0 より長い時間を指定してください: %q", value)
 	}
 	return timeout, nil
+}
+
+// parseHost は、source で指定された待ち受けるアドレスを解釈する。ホスト名は、名前解決の結果しだいで
+// 意図しないアドレスになりうるので受け付けない。ゾーン付きの IPv6 も、ブラウザの URL で使えないので同じ。
+func parseHost(source, value string) (netip.Addr, error) {
+	host, err := netip.ParseAddr(value)
+	if err != nil || host.Zone() != "" {
+		return netip.Addr{}, fmt.Errorf("%s には 127.0.0.1 や ::1 のような IP アドレスを指定してください（ホスト名とゾーン付きの IPv6 は不可）: %q", source, value)
+	}
+	return host.Unmap(), nil
 }
 
 // parsePort は、source で指定されたポートの番号を解釈する。

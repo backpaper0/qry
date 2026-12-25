@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
+	"strconv"
 	"time"
 
 	"github.com/backpaper0/qry/internal/questionnaire"
@@ -24,9 +26,15 @@ type Server struct {
 	drain         *drain
 }
 
-// Start は、127.0.0.1 の port で待ち受けを始める。port が 0 なら空いているポートを使う。
-func Start(q questionnaire.Questionnaire, s *session.Session, port int) (*Server, error) {
-	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+// Start は、host の port で待ち受けを始める。port が 0 なら空いているポートを使う。
+// host が 0.0.0.0 なら IPv4 だけ、:: なら IPv4 と IPv6 の両方のすべてのアドレスで待ち受ける。
+func Start(q questionnaire.Questionnaire, s *session.Session, host netip.Addr, port int) (*Server, error) {
+	network := "tcp"
+	if host.Is4() {
+		// tcp のままだと、0.0.0.0 でも IPv6 のアドレスで待ち受ける。
+		network = "tcp4"
+	}
+	listener, err := net.Listen(network, net.JoinHostPort(host.String(), strconv.Itoa(port)))
 	if err != nil {
 		return nil, err
 	}
@@ -66,9 +74,14 @@ func withoutKeepAlive(next http.Handler) http.Handler {
 	})
 }
 
-// URL は、ユーザーがブラウザで開く質問票の URL。
+// URL は、ユーザーがブラウザで開く質問票の URL。すべてのアドレスで待ち受けているときは、
+// 開く先として使えないことのある 0.0.0.0 や :: の代わりに 127.0.0.1 を使う。
 func (s *Server) URL() string {
-	return fmt.Sprintf("http://%s/", s.listener.Addr())
+	addr := s.listener.Addr().(*net.TCPAddr)
+	if addr.IP.IsUnspecified() {
+		return fmt.Sprintf("http://127.0.0.1:%d/", addr.Port)
+	}
+	return fmt.Sprintf("http://%s/", addr)
 }
 
 // Port は、待ち受けているポートの番号。
